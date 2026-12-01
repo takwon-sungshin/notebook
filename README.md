@@ -26,8 +26,8 @@ python -m http.server 8766 --bind 127.0.0.1 --directory dist
 ## 수업과 시험 운영
 
 - 공개 사이트의 `practice.ipynb`와 `practice.csv`로 연습할 수 있습니다. 수업 자료는 필요할 때 가져오고, 실제 시험 자료는 시험 시작 때 LMS에서 배포합니다. 자료는 회차별로 구별되는 파일명을 사용하면 브라우저에 예전 사본이 남아 있어도 혼동을 줄일 수 있습니다.
-- 수업이나 시험에 사용할 브라우저에서 처음 접속한 상태로 CSV 가져오기, 셀 실행과 그래프 표시, 저장 후 새로고침, `.ipynb` 다운로드를 확인합니다. 첫 실행 시 고정 버전의 Pyodide를 내려받고, 과학 계산 패키지는 처음 불러올 때 jsDelivr에서 내려받습니다. 시험 전에 여러 PC로 함께 접속해 학교망에서 GitHub Pages, jsDelivr 및 LMS에 접속되는지 확인합니다. 커널이 시작할 때 필요한 `comm`은 사이트 빌드에 포함됩니다.
-- 새 노트북과 가져온 Python 노트북에서 Python (Pyodide)이 자동으로 시작됩니다. NumPy, pandas, Matplotlib, SciPy, statsmodels, scikit-learn, SymPy는 셀에서 `import`하면 필요한 파일을 자동으로 불러옵니다.
+- 수업이나 시험에 사용할 브라우저에서 처음 접속한 상태로 CSV 가져오기, 셀 실행과 그래프 표시, 저장 후 새로고침, `.ipynb` 다운로드를 확인합니다. 첫 실행 시 Pyodide와 기본 라이브러리를 jsDelivr에서 내려받습니다. 시험 전에 여러 PC로 함께 접속해 학교망에서 GitHub Pages, jsDelivr 및 LMS에 접속되는지 확인합니다. 커널이 시작할 때 필요한 `comm`은 사이트 빌드에 포함됩니다.
+- 새 노트북과 가져온 Python 노트북에서 Python (Pyodide)이 자동으로 시작되며 NumPy, pandas, Matplotlib, SciPy, statsmodels, scikit-learn, SymPy를 함께 준비합니다. 셀에서 `import`로 사용합니다.
 - 제출이 필요한 과제나 시험에서는 노트북을 다운로드해 LMS에 제출합니다. 작업을 이어갈 때는 같은 브라우저를 사용하고, 브라우저 데이터 삭제와 시크릿 창은 피합니다.
 - 사이트에는 AI 확장을 설치하지 않습니다. 외부 AI 접속 제한이 필요하면 학교에서 관리하는 PC나 시험 네트워크의 정책으로 적용합니다.
 
