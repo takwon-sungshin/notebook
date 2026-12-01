@@ -1,4 +1,4 @@
-name: Deploy the SFDA exam site
+name: Deploy SFDA Notebook
 
 on:
   workflow_dispatch:
