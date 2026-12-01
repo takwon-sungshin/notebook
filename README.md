@@ -18,7 +18,7 @@ python -m http.server 8766 --bind 127.0.0.1 --directory dist
 
 ## GitHub Pages 배포
 
-1. 별도 GitHub 저장소 `sfda-exam`에 이 폴더의 소스를 올립니다.
+1. 별도 GitHub 저장소 `sfda-notebook`에 이 폴더의 소스를 올립니다.
 2. 저장소의 **Settings → Pages → Source**를 **GitHub Actions**로 지정합니다.
 3. **Actions → Deploy SFDA Notebook → Run workflow**를 **main** 브랜치에서 실행합니다.
 4. 성공하면 배포 작업에 표시된 URL을 확인합니다. 수업과 시험 일정을 고려해 배포는 수동으로 실행합니다.
