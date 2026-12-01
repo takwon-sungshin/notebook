@@ -1,7 +1,13 @@
 {
   "jupyter-lite-schema-version": 0,
   "jupyter-config-data": {
-    "appName": "SFDA 코딩 노트북",
+    "appName": "파이썬 노트북",
+    "defaultKernelName": "python",
+    "settingsOverrides": {
+      "@jupyterlab/notebook-extension:tracker": {
+        "autoStartDefaultKernel": true
+      }
+    },
     "litePluginSettings": {
       "@jupyterlite/pyodide-kernel-extension:kernel": {
         "disablePyPIFallback": true

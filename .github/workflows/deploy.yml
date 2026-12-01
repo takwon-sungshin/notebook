@@ -1,4 +1,4 @@
-name: Deploy SFDA Notebook
+name: Deploy Python Notebook
 
 on:
   workflow_dispatch:

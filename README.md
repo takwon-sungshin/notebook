@@ -1,6 +1,6 @@
-# SFDA 코딩 노트북
+# 파이썬 노트북
 
-스마트 금융 데이터 분석 수업과 개인 실습에 사용하는 웹 노트북입니다. Python은 각 사용자의 브라우저에서 실행되고, 코드와 결과도 그 브라우저에 저장됩니다. 노트북은 `.ipynb`로 가져오거나 내려받을 수 있습니다.
+수업과 개인 실습에 사용하는 웹 노트북입니다. Python은 각 사용자의 브라우저에서 실행되고, 코드와 결과도 그 브라우저에 저장됩니다. 노트북은 `.ipynb`로 가져오거나 내려받을 수 있습니다.
 
 ## 로컬 실행
 
@@ -20,14 +20,14 @@ python -m http.server 8766 --bind 127.0.0.1 --directory dist
 
 1. 별도 GitHub 저장소 `sfda-notebook`에 이 폴더의 소스를 올립니다.
 2. 저장소의 **Settings → Pages → Source**를 **GitHub Actions**로 지정합니다.
-3. **Actions → Deploy SFDA Notebook → Run workflow**를 **main** 브랜치에서 실행합니다.
+3. **Actions → Deploy Python Notebook → Run workflow**를 **main** 브랜치에서 실행합니다.
 4. 성공하면 배포 작업에 표시된 URL을 확인합니다. 수업과 시험 일정을 고려해 배포는 수동으로 실행합니다.
 
 ## 수업과 시험 운영
 
 - 공개 사이트의 `practice.ipynb`와 `practice.csv`로 연습할 수 있습니다. 수업 자료는 필요할 때 가져오고, 실제 시험 자료는 시험 시작 때 LMS에서 배포합니다. 자료는 회차별로 구별되는 파일명을 사용하면 브라우저에 예전 사본이 남아 있어도 혼동을 줄일 수 있습니다.
-- 수업이나 시험에 사용할 브라우저에서 처음 접속한 상태로 CSV 가져오기, 셀 실행과 그래프 표시, 저장 후 새로고침, `.ipynb` 다운로드를 확인합니다. 첫 접속 시 고정 버전의 Pyodide와 과학 계산 패키지를 jsDelivr에서 내려받습니다. 시험 전에 여러 PC로 함께 접속해 학교망에서 GitHub Pages, jsDelivr 및 LMS에 접속되는지 확인합니다. 커널이 시작할 때 필요한 `comm`은 사이트 빌드에 포함됩니다.
-- 기존 Colab 노트북에서 **Select Kernel** 창이 뜨면 **Python (Pyodide)**를 고르고 **Select**를 누릅니다.
+- 수업이나 시험에 사용할 브라우저에서 처음 접속한 상태로 CSV 가져오기, 셀 실행과 그래프 표시, 저장 후 새로고침, `.ipynb` 다운로드를 확인합니다. 첫 실행 시 고정 버전의 Pyodide를 내려받고, 과학 계산 패키지는 처음 불러올 때 jsDelivr에서 내려받습니다. 시험 전에 여러 PC로 함께 접속해 학교망에서 GitHub Pages, jsDelivr 및 LMS에 접속되는지 확인합니다. 커널이 시작할 때 필요한 `comm`은 사이트 빌드에 포함됩니다.
+- 새 노트북과 가져온 Python 노트북에서 Python (Pyodide)이 자동으로 시작됩니다. NumPy, pandas, Matplotlib, SciPy, statsmodels, scikit-learn, SymPy는 셀에서 `import`하면 필요한 파일을 자동으로 불러옵니다.
 - 제출이 필요한 과제나 시험에서는 노트북을 다운로드해 LMS에 제출합니다. 작업을 이어갈 때는 같은 브라우저를 사용하고, 브라우저 데이터 삭제와 시크릿 창은 피합니다.
 - 사이트에는 AI 확장을 설치하지 않습니다. 외부 AI 접속 제한이 필요하면 학교에서 관리하는 PC나 시험 네트워크의 정책으로 적용합니다.
 
