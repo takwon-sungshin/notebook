@@ -1,0 +1,8 @@
+/.venv/
+/.cache/
+/.jupyterlite.doit.db*
+/.dist.*/
+/dist/
+/_output/
+__pycache__/
+.DS_Store

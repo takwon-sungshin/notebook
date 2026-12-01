@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="스마트 금융 데이터 분석 수업의 코딩시험 노트북">
+  <title>SFDA 코딩시험</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      color: #142442;
+      background: #f2f6fc;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      width: min(100% - 2rem, 51rem);
+      margin: clamp(2rem, 7vw, 6rem) auto;
+    }
+    .intro, .guide {
+      background: #fff;
+      border: 1px solid #d5dfec;
+      border-radius: 1rem;
+      padding: clamp(1.25rem, 5vw, 2.75rem);
+    }
+    .intro { border-top: 0.3rem solid #2158aa; }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      line-height: 1.15;
+      margin: 0;
+      letter-spacing: -0.04em;
+    }
+    p, li { line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+    p { margin: 0.8rem 0 0; }
+    .launch {
+      display: inline-block;
+      margin-top: 1.4rem;
+      padding: 0.75rem 1.15rem;
+      border-radius: 0.55rem;
+      background: #194c97;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .launch:hover { background: #12386f; }
+    a:focus-visible { outline: 3px solid #194c97; outline-offset: 5px; }
+    .guide { margin-top: 1rem; }
+    h2 { margin: 0; font-size: 1.35rem; }
+    ol { margin: 0.8rem 0 0; padding-left: 1.4rem; }
+    li + li { margin-top: 0.55rem; }
+    code, kbd { font-size: 0.93em; }
+    .note { color: #344965; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">SFDA 코딩시험</h1>
+      <p>브라우저에서 Python 코드를 작성하고 실행하세요.</p>
+      <a class="launch" href="./notebook/tree/">노트북 열기</a>
+    </section>
+
+    <section class="guide" aria-labelledby="guide">
+      <h2 id="guide">시험 진행</h2>
+      <ol>
+        <li>LMS에서 시험용 <code>.ipynb</code>와 CSV를 받아 노트북의 <strong>Upload</strong>로 같은 폴더에 가져옵니다.</li>
+        <li>
+          시험용 노트북을 엽니다. <strong>Select Kernel</strong> 창이 뜨면
+          <strong>Python (Pyodide)</strong>를 선택하고 <strong>Select</strong>를 누릅니다.
+          <kbd>Shift</kbd>+<kbd>Enter</kbd>로 셀을 실행합니다.
+        </li>
+        <li>작성한 노트북을 저장한 뒤 <strong>File → Download</strong>에서 내려받아 LMS에 제출합니다.</li>
+      </ol>
+      <p class="note">시험 전에는 <code>practice.ipynb</code>로 연습할 수 있습니다. 작업 중에는 같은 브라우저를 사용하고, 제출할 답안 파일을 직접 내려받으세요.</p>
+    </section>
+  </main>
+</body>
+</html>
