@@ -151,6 +151,22 @@
     }
   }
 
+  function downloadNotebook(documentContext) {
+    const notebook = documentContext.model.toJSON();
+    const file = new Blob([JSON.stringify(notebook, null, 1) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = documentContext.path.split("/").at(-1);
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+  }
+
   async function saveToPC() {
     const documentContext = context;
     if (!documentContext || action.disabled) return;
@@ -162,8 +178,7 @@
         folder = selected;
         await documentContext.save();
       } else {
-        if (documentContext.model.dirty) await documentContext.save();
-        if (context === documentContext) await app.commands.execute("docmanager:download");
+        downloadNotebook(documentContext);
       }
     } catch (error) {
       if (error.name !== "AbortError") {
@@ -181,6 +196,13 @@
     context?.pathChanged.disconnect(restoreStatus);
     context = next?.path.endsWith(".ipynb") ? next : undefined;
     bar.hidden = !context;
+    const documentContext = context;
+    action.disabled = !!documentContext && !documentContext.isReady;
+    if (action.disabled) {
+      documentContext.ready.then(() => {
+        if (context === documentContext) action.disabled = false;
+      }).catch(() => {});
+    }
     context?.saveState.connect(onSave);
     context?.pathChanged.connect(restoreStatus);
     void restoreStatus();
