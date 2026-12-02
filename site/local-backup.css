@@ -214,8 +214,27 @@ html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
   color: #2b568e;
 }
 
-#notebook-copy-path {
+#notebook-file-menu:not([hidden]) {
   position: fixed;
   z-index: 1;
+  display: grid;
+  min-width: 7rem;
+  padding: 0.2rem;
+  border: 1px solid #c7d3e4;
+  border-radius: 0.35rem;
+  background: #fff;
   box-shadow: 0 0.25rem 0.75rem rgb(20 36 66 / 18%);
+}
+
+#notebook-file-menu button {
+  border: 0;
+  text-align: start;
+}
+
+#notebook-file-menu button:hover {
+  background: #f5f7fb;
+}
+
+#notebook-file-menu #notebook-delete-file {
+  color: #a72a2a;
 }

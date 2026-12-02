@@ -43,14 +43,19 @@
     </div>
     <p class="notebook-file-status" role="status" hidden></p>
     <ul aria-label="노트북 폴더 파일 목록"></ul>
-    <button type="button" id="notebook-copy-path" hidden>경로 복사</button>
+    <div id="notebook-file-menu" hidden>
+      <button type="button" id="notebook-copy-path">경로 복사</button>
+      <button type="button" id="notebook-delete-file">삭제</button>
+    </div>
   `;
   const closeFiles = filesPanel.querySelector("header button");
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
   const fileStatus = filesPanel.querySelector(".notebook-file-status");
   const fileList = filesPanel.querySelector("ul");
-  const copyPath = filesPanel.querySelector("#notebook-copy-path");
+  const fileMenu = filesPanel.querySelector("#notebook-file-menu");
+  const copyPath = fileMenu.querySelector("#notebook-copy-path");
+  const deleteFile = fileMenu.querySelector("#notebook-delete-file");
   document.body.append(filesRail, filesPanel);
 
   function notebookFolder(documentContext) {
@@ -62,46 +67,145 @@
     fileStatus.hidden = !message;
   }
 
-  let pathTarget;
+  let fileTarget;
+  let notebookLock;
 
-  function hidePathMenu(restoreFocus = false) {
-    if (restoreFocus) pathTarget?.focus({ preventScroll: true });
-    pathTarget = undefined;
-    copyPath.hidden = true;
+  function notebookLockName(path) {
+    return "notebook-site:open:" + path;
   }
 
-  function openPathMenu(event) {
-    const target = event.target.closest("button[data-path]");
-    if (!target) return;
+  function trackOpenNotebook() {
+    notebookLock?.controller.abort();
+    notebookLock = undefined;
+    if (!context || !navigator.locks) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const done = navigator.locks.request(notebookLockName(context.path), { mode: "shared", signal }, () => {
+      if (signal.aborted) return;
+      return new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+    }).catch(() => {});
+    notebookLock = { controller, done };
+  }
+
+  function hideFileMenu(restoreFocus = false) {
+    if (restoreFocus && fileTarget) {
+      (fileTarget.querySelector("a, button") ?? fileTarget).focus({ preventScroll: true });
+    }
+    fileTarget = undefined;
+    fileMenu.hidden = true;
+  }
+
+  function openFileMenu(event) {
+    const target = event.target.closest("li[data-path]");
+    if (!target || (event.type === "click" && !event.target.closest(".notebook-data-file"))) return;
     event.preventDefault();
     event.stopPropagation();
-    pathTarget = target;
-    copyPath.hidden = false;
+    fileTarget = target;
+    copyPath.hidden = target.dataset.type !== "file";
+    fileMenu.hidden = false;
     const rect = target.getBoundingClientRect();
     const x = event.type === "contextmenu" ? event.clientX || rect.left : rect.left;
     const y = event.type === "contextmenu" ? event.clientY || rect.bottom : rect.bottom;
-    copyPath.style.left = Math.max(0, Math.min(x, window.innerWidth - copyPath.offsetWidth - 4)) + "px";
-    copyPath.style.top = Math.max(0, Math.min(y, window.innerHeight - copyPath.offsetHeight - 4)) + "px";
-    copyPath.focus({ preventScroll: true });
+    fileMenu.style.left = Math.max(0, Math.min(x, window.innerWidth - fileMenu.offsetWidth - 4)) + "px";
+    fileMenu.style.top = Math.max(0, Math.min(y, window.innerHeight - fileMenu.offsetHeight - 4)) + "px";
+    (copyPath.hidden ? deleteFile : copyPath).focus({ preventScroll: true });
   }
 
-  fileList.addEventListener("contextmenu", openPathMenu);
-  fileList.addEventListener("click", openPathMenu);
+  fileList.addEventListener("contextmenu", openFileMenu);
+  fileList.addEventListener("click", openFileMenu);
   document.addEventListener("pointerdown", event => {
-    if (!copyPath.contains(event.target)) hidePathMenu();
+    if (!fileMenu.contains(event.target)) hideFileMenu();
   });
-  filesPanel.addEventListener("scroll", () => hidePathMenu());
+  filesPanel.addEventListener("scroll", () => hideFileMenu());
 
   copyPath.addEventListener("click", async () => {
-    const name = pathTarget?.dataset.path;
+    const name = fileTarget?.dataset.name;
     if (!name) return;
-    hidePathMenu(true);
+    hideFileMenu(true);
     fileMessage("");
     try {
       await navigator.clipboard.writeText(name);
       fileMessage("경로를 복사했습니다.");
     } catch {
       fileMessage("이 경로를 직접 복사하세요. " + name);
+    }
+  });
+
+  deleteFile.addEventListener("click", async () => {
+    if (!fileTarget) return;
+    const { path, name, type } = fileTarget.dataset;
+    hideFileMenu(true);
+    const activeNotebook = context?.path === path ? app.shell.currentWidget : null;
+    const confirmMessage = "브라우저 작업 폴더에서 “" + name + "” 파일을 삭제할까요?"
+      + (activeNotebook ? "\n이 탭은 파일 목록으로 돌아갑니다." : "");
+    if (!window.confirm(confirmMessage)) return;
+
+    const base = new URL(app.serviceManager.serverSettings.baseUrl, location.origin);
+    const remove = async () => {
+      if (!path.includes("/")) {
+        const response = await fetch(new URL("api/contents/all.json", base));
+        if (!response.ok) throw new Error("File list unavailable");
+        const index = await response.json();
+        if (index.content.some(file => file.path === path)) {
+          fileMessage("사이트에서 기본으로 제공하는 파일입니다.");
+          return;
+        }
+      }
+
+      // JupyterLite decodes paths. Verify the exact target before deleting.
+      const apiPath = path.replaceAll("%", "%25");
+      const model = await app.serviceManager.contents.get(apiPath, { content: false });
+      if (model.path !== path || model.type === "directory") throw new Error("The target changed.");
+      const deleteDocument = () => app.commands.execute("docmanager:delete-file", { path: apiPath });
+      if (model.type === "notebook" && supported && navigator.locks) {
+        await navigator.locks.request("notebook-local-backup", async () => {
+          const key = "notebook:" + path;
+          const record = await storage(key).catch(() => undefined);
+          if (record) await storage(key, null);
+          try {
+            await deleteDocument();
+          } catch (error) {
+            if (record) await storage(key, record);
+            throw error;
+          }
+        });
+      } else {
+        await deleteDocument();
+      }
+      if (activeNotebook) {
+        if (!activeNotebook.isDisposed) activeNotebook.dispose();
+        const tree = new URL("tree/", base);
+        if (new URL(location.href).searchParams.get("preview") === "exam") {
+          tree.searchParams.set("preview", "exam");
+        }
+        location.assign(tree);
+      } else {
+        await listFiles();
+        fileMessage("파일을 삭제했습니다.");
+      }
+    };
+
+    fileMessage("");
+    try {
+      if (activeNotebook && notebookLock) {
+        notebookLock.controller.abort();
+        await notebookLock.done;
+      }
+      if (type === "notebook" && navigator.locks) {
+        await navigator.locks.request(notebookLockName(path), { ifAvailable: true }, async lock => {
+          if (!lock) {
+            fileMessage("다른 탭에 열려 있는 노트북입니다. 그 탭을 닫은 뒤 다시 삭제하세요.");
+            return;
+          }
+          await remove();
+        });
+      } else {
+        await remove();
+      }
+    } catch {
+      fileMessage("파일을 삭제하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      if (activeNotebook && !activeNotebook.isDisposed) trackOpenNotebook();
     }
   });
 
@@ -116,6 +220,14 @@
         const item = document.createElement("li");
         item.textContent = file.name + (file.type === "directory" ? "/" : "");
         item.title = item.textContent;
+        if (file.type !== "directory") {
+          item.dataset.path = file.path;
+          item.dataset.name = file.name;
+          item.dataset.type = file.type;
+        }
+        if (file.type === "notebook" && file.path === documentContext.path) {
+          item.tabIndex = 0;
+        }
         if (file.type === "notebook" && file.path !== documentContext.path) {
           const link = document.createElement("a");
           const url = new URL(location.href);
@@ -133,14 +245,13 @@
           const button = document.createElement("button");
           button.type = "button";
           button.className = "notebook-data-file";
-          button.dataset.path = file.name;
           button.textContent = file.name;
-          item.title = file.name + " · 오른쪽 클릭으로 경로 복사";
+          item.title = file.name + " · 오른쪽 클릭으로 파일 메뉴 열기";
           item.replaceChildren(button);
         }
         return item;
       });
-      hidePathMenu();
+      hideFileMenu();
       fileList.replaceChildren(...entries);
     } catch {
       fileMessage("파일 목록을 불러오지 못했습니다.");
@@ -194,7 +305,7 @@
 
   function showFilePanel(open) {
     if (filesPanel.hidden === !open) return;
-    if (!open) hidePathMenu();
+    if (!open) hideFileMenu();
     filesPanel.hidden = !open;
     filesToggle.setAttribute("aria-expanded", String(open));
     if (open) void listFiles();
@@ -208,8 +319,8 @@
   filesPanel.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      if (copyPath.hidden) closeFiles.click();
-      else hidePathMenu(true);
+      if (fileMenu.hidden) closeFiles.click();
+      else hideFileMenu(true);
     }
   });
 
@@ -284,7 +395,10 @@
       const writing = value !== undefined;
       const tx = db.transaction("locations", writing ? "readwrite" : "readonly");
       const store = tx.objectStore("locations");
-      const request = writing ? store.put(value, key) : store.get(key);
+      let request;
+      if (value === null) request = store.delete(key);
+      else if (writing) request = store.put(value, key);
+      else request = store.get(key);
       if (previousKey) store.delete(previousKey);
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(tx.error);
@@ -512,6 +626,7 @@
     context?.saveState.disconnect(onSave);
     context?.pathChanged.disconnect(restoreStatus);
     context?.pathChanged.disconnect(listFiles);
+    context?.pathChanged.disconnect(trackOpenNotebook);
     context = next?.path.endsWith(".ipynb") ? next : undefined;
     bar.hidden = !context;
     filesRail.hidden = !context;
@@ -526,6 +641,8 @@
     context?.saveState.connect(onSave);
     context?.pathChanged.connect(restoreStatus);
     context?.pathChanged.connect(listFiles);
+    context?.pathChanged.connect(trackOpenNotebook);
+    trackOpenNotebook();
     void listFiles();
     void restoreStatus();
   }
