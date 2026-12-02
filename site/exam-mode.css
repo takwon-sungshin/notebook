@@ -8,7 +8,7 @@ html[data-exam-view]::after {
   position: fixed;
   z-index: 9999;
   inset: var(--exam-banner-height) 0 0;
-  border-inline: var(--exam-rail-width) solid #ffad3d;
+  border-inline: var(--exam-rail-width) solid #d3af7e;
   pointer-events: none;
 }
 
@@ -32,7 +32,7 @@ html[data-exam-view] body > main {
   align-items: center;
   justify-content: flex-end;
   padding: 0.4rem clamp(0.75rem, 4vw, 3rem);
-  border-bottom: 5px solid #ffad3d;
+  border-bottom: 5px solid #d3af7e;
   background: #582f82;
   color: #fff5df;
   font-family: system-ui, sans-serif;
@@ -46,7 +46,7 @@ html[data-exam-view] body > main {
   flex-shrink: 0;
   border-radius: 0.35rem;
   padding: 0.4rem 0.65rem;
-  background: #ffad3d;
+  background: #d3af7e;
   color: #251640;
   font-size: clamp(0.9rem, 2.4vw, 1.4rem);
   font-weight: 700;
