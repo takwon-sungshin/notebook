@@ -28,6 +28,26 @@ body:has(#notebook-backup:not([hidden])) #main.jp-ThemedContainer {
   bottom: var(--notebook-backup-height);
 }
 
+.jp-Notebook > .jp-WindowedPanel-outer {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+.jp-Notebook > .jp-WindowedPanel-outer::-webkit-scrollbar {
+  width: 12px;
+}
+
+.jp-Notebook > .jp-WindowedPanel-outer::-webkit-scrollbar-track {
+  background: var(--jp-layout-color2);
+}
+
+.jp-Notebook > .jp-WindowedPanel-outer::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 2px solid var(--jp-layout-color2);
+  border-radius: 6px;
+  background: #6d5a84;
+}
+
 #notebook-backup:not([hidden]) {
   position: fixed;
   z-index: 90;

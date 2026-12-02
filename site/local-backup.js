@@ -1037,5 +1037,7 @@
     if (supported) folder = await storage("folder").catch(() => undefined);
     app.shell.currentChanged.connect(bindNotebook);
     bindNotebook();
+    // The sidebar and footer can resize the shell without a window resize.
+    new ResizeObserver(() => app.shell.update()).observe(app.shell.node);
   }, 100);
 })();
