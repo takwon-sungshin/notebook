@@ -30,6 +30,18 @@
               {
                 "command": "notebook-site:reload-pc-source",
                 "rank": 5.1
+              },
+              {
+                "command": "notebook-site:connect-pc-folder",
+                "rank": 5.2
+              },
+              {
+                "command": "notebook-site:connect-notebook-source",
+                "rank": 5.3
+              },
+              {
+                "command": "notebook-site:connect-csv-source",
+                "rank": 5.4
               }
             ]
           }

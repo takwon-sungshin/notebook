@@ -7,7 +7,7 @@
 
   const action = document.createElement("button");
   action.type = "button";
-  action.textContent = supported ? "내 PC 폴더 연결" : "내 PC에 저장";
+  action.textContent = "내 PC에 저장";
 
   const status = document.createElement("span");
   status.setAttribute("role", "status");
@@ -42,14 +42,6 @@
         <button type="button" aria-label="파일 패널 닫기">×</button>
       </div>
     </header>
-    <section class="notebook-source" aria-label="PC 원본" hidden>
-      <div class="notebook-source-actions">
-        <button type="button" data-source-choose>PC 원본 연결</button>
-        <button type="button" data-csv-source-choose>CSV 원본 연결</button>
-      </div>
-      <p data-source-name hidden></p>
-      <p data-csv-source-names hidden></p>
-    </section>
     <div class="notebook-file-drop">
       <p>파일을 여기로 끌어다 놓으세요.</p>
       <button type="button">내 PC에서 파일 추가</button>
@@ -65,12 +57,6 @@
   `;
   const closeFiles = filesPanel.querySelector('[aria-label="파일 패널 닫기"]');
   const trashButton = filesPanel.querySelector(".notebook-trash-button");
-  const sourcePanel = filesPanel.querySelector(".notebook-source");
-  const chooseSource = sourcePanel.querySelector("[data-source-choose]");
-  const sourceName = sourcePanel.querySelector("[data-source-name]");
-  const chooseCsvSource = sourcePanel.querySelector("[data-csv-source-choose]");
-  const csvSourceNames = sourcePanel.querySelector("[data-csv-source-names]");
-  sourcePanel.hidden = !sourceSupported;
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
   const fileStatus = filesPanel.querySelector(".notebook-file-status");
@@ -430,7 +416,11 @@
     });
   }
 
+  const backupFolderCommand = "notebook-site:connect-pc-folder";
+  const notebookSourceCommand = "notebook-site:connect-notebook-source";
+  const csvSourceCommand = "notebook-site:connect-csv-source";
   const reloadSourceCommand = "notebook-site:reload-pc-source";
+  let choosingBackupFolder = false;
   let sourceLink;
   let csvSources = [];
   let sourceBusy = false;
@@ -444,14 +434,9 @@
     return "csv-sources:" + folderPath;
   }
 
-  function updateSourceControls() {
-    chooseSource.disabled = sourceBusy || csvBusy || !context?.isReady;
-    chooseCsvSource.disabled = chooseSource.disabled;
-    chooseSource.textContent = sourceLink ? "원본 변경" : "PC 원본 연결";
-    sourceName.hidden = !sourceLink;
-    sourceName.textContent = sourceLink?.file.name ?? "";
-    csvSourceNames.hidden = csvSources.length === 0;
-    csvSourceNames.textContent = csvSources.length ? "연결된 CSV · " + csvSources.map(link => link.name).join(", ") : "";
+  function updateSourceCommands() {
+    app.commands.notifyCommandChanged(notebookSourceCommand);
+    app.commands.notifyCommandChanged(csvSourceCommand);
     app.commands.notifyCommandChanged(reloadSourceCommand);
   }
 
@@ -461,7 +446,7 @@
     const path = notebook?.path;
     sourceLink = undefined;
     csvSources = [];
-    updateSourceControls();
+    updateSourceCommands();
     if (!notebook) return;
     try {
       await notebook.ready;
@@ -472,9 +457,9 @@
       if (context !== notebook || context.path !== path) return;
       if (record && record.created === notebook.contentsModel?.created) sourceLink = record;
       csvSources = links ?? [];
-      updateSourceControls();
+      updateSourceCommands();
     } catch {
-      updateSourceControls();
+      updateSourceCommands();
     }
   }
 
@@ -527,13 +512,13 @@
 
   async function readSource(connect, permission, report = sourceMessage) {
     const notebook = context;
-    if (sourceBusy || !notebook?.isReady || (!connect && !sourceLink)) return;
+    if (sourceBusy || (connect && csvBusy) || !notebook?.isReady || (!connect && !sourceLink)) return;
 
     const path = notebook.path;
     const active = () => context === notebook && !notebook.isDisposed && notebook.path === path;
     const previousLink = connect ? undefined : sourceLink;
     sourceBusy = true;
-    updateSourceControls();
+    updateSourceCommands();
     report("");
     try {
       let handle = previousLink?.file;
@@ -632,11 +617,9 @@
       else report("PC 원본을 불러오지 못했습니다. 파일을 확인하고 다시 시도하세요.");
     } finally {
       sourceBusy = false;
-      updateSourceControls();
+      updateSourceCommands();
     }
   }
-
-  chooseSource.addEventListener("click", () => void readSource(true));
 
   function allowRead(file) {
     return file.requestPermission({ mode: "read" }).then(value => value === "granted").catch(() => false);
@@ -689,7 +672,7 @@
     if (sourceBusy || csvBusy || !notebook?.isReady) return;
     const folderPath = notebookFolder(notebook);
     csvBusy = true;
-    updateSourceControls();
+    updateSourceCommands();
     sourceMessage("");
     try {
       const [handle] = await window.showOpenFilePicker({
@@ -707,7 +690,7 @@
       if (error.name !== "AbortError") sourceMessage(error.message || "CSV 원본을 연결하지 못했습니다.");
     } finally {
       csvBusy = false;
-      updateSourceControls();
+      updateSourceCommands();
     }
   }
 
@@ -721,7 +704,7 @@
     const requests = csvSources.map(link => ({ link, permission: allowRead(link.file) }));
     const messages = sourceLink ? [] : ["노트북 원본을 연결하면 노트북도 갱신됩니다."];
     csvBusy = true;
-    updateSourceControls();
+    updateSourceCommands();
     sourceMessage("");
     try {
       if (sourceLink) await readSource(false, notebookPermission, message => {
@@ -746,11 +729,9 @@
       if (context === notebook) sourceMessage(messages.join("\n"));
     } finally {
       csvBusy = false;
-      updateSourceControls();
+      updateSourceCommands();
     }
   }
-
-  chooseCsvSource.addEventListener("click", () => void connectCsvSource());
 
   function show(message) {
     backupStatus = message;
@@ -914,10 +895,6 @@
     const path = documentContext?.path;
     const directory = folder;
     if (!documentContext) return;
-    if (!supported) {
-      show("브라우저에 자동 저장 · 이 브라우저는 PC 폴더 연결을 지원하지 않습니다.");
-      return;
-    }
     if (!directory) {
       show("브라우저에 자동 저장");
       return;
@@ -963,25 +940,21 @@
     }
   }
 
-  async function saveToPC() {
+  async function connectBackupFolder() {
     const documentContext = context;
-    if (!documentContext || action.disabled) return;
-    action.disabled = true;
+    if (!documentContext?.isReady || choosingBackupFolder) return;
+    choosingBackupFolder = true;
+    app.commands.notifyCommandChanged(backupFolderCommand);
     try {
-      if (supported) {
-        const selected = await window.showDirectoryPicker({ id: "python-notebook-backup", mode: "readwrite" });
-        await navigator.locks.request("notebook-local-backup", () => storage("folder", selected));
-        folder = selected;
-        await documentContext.save();
-      } else {
-        downloadNotebook(documentContext);
-      }
+      const selected = await window.showDirectoryPicker({ id: "python-notebook-backup", mode: "readwrite" });
+      await navigator.locks.request("notebook-local-backup", () => storage("folder", selected));
+      folder = selected;
+      await documentContext.save();
     } catch (error) {
-      if (error.name !== "AbortError") {
-        show(supported ? "PC 사본을 저장할 폴더를 선택할 수 없습니다." : "내 PC에 저장하지 못했습니다.");
-      }
+      if (error.name !== "AbortError") show("PC 사본을 저장할 폴더를 선택할 수 없습니다.");
     } finally {
-      action.disabled = false;
+      choosingBackupFolder = false;
+      app.commands.notifyCommandChanged(backupFolderCommand);
     }
   }
 
@@ -998,9 +971,12 @@
     if (!context) showFilePanel(false);
     const documentContext = context;
     action.disabled = !!documentContext && !documentContext.isReady;
+    app.commands.notifyCommandChanged(backupFolderCommand);
     if (action.disabled) {
       documentContext.ready.then(() => {
-        if (context === documentContext) action.disabled = false;
+        if (context !== documentContext) return;
+        action.disabled = false;
+        app.commands.notifyCommandChanged(backupFolderCommand);
       }).catch(() => {});
     }
     context?.saveState.connect(onSave);
@@ -1013,13 +989,39 @@
     void restoreSource();
   }
 
-  action.addEventListener("click", saveToPC);
+  action.addEventListener("click", () => {
+    if (!context?.isReady) return;
+    try {
+      downloadNotebook(context);
+    } catch {
+      show("내 PC에 저장하지 못했습니다.");
+    }
+  });
 
   const deadline = Date.now() + 30000;
   const timer = window.setInterval(async () => {
     app = window.jupyterapp;
     if (app || Date.now() > deadline) window.clearInterval(timer);
     if (!app) return;
+    app.commands.addCommand(backupFolderCommand, {
+      label: "내 PC 폴더 연결",
+      isVisible: () => supported && Boolean(context),
+      isEnabled: () => supported && Boolean(context?.isReady) && !choosingBackupFolder,
+      execute: connectBackupFolder,
+    });
+    const canConnectSource = () => sourceSupported && Boolean(context?.isReady) && !sourceBusy && !csvBusy;
+    app.commands.addCommand(notebookSourceCommand, {
+      label: () => sourceLink ? "노트북 원본 변경" : "노트북 원본 연결",
+      isVisible: () => sourceSupported && Boolean(context),
+      isEnabled: canConnectSource,
+      execute: () => readSource(true),
+    });
+    app.commands.addCommand(csvSourceCommand, {
+      label: "CSV 원본 연결",
+      isVisible: () => sourceSupported && Boolean(context),
+      isEnabled: canConnectSource,
+      execute: connectCsvSource,
+    });
     app.commands.addCommand(reloadSourceCommand, {
       label: "최신 버전 불러오기",
       isVisible: () => Boolean(sourceLink || csvSources.length),
