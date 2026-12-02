@@ -6,7 +6,7 @@
 
   const choose = document.createElement("button");
   choose.type = "button";
-  choose.textContent = "저장 폴더 선택";
+  choose.textContent = "내 PC 폴더 연결";
   choose.hidden = !supported;
 
   const status = document.createElement("span");
@@ -149,7 +149,7 @@
       }
       if (current()) show(directory.name + " 폴더 · 다음 저장부터 PC에 사본 저장");
     } catch {
-      if (current()) show("저장 폴더를 다시 선택하세요.");
+      if (current()) show("내 PC 폴더를 다시 연결하세요.");
     }
   }
 

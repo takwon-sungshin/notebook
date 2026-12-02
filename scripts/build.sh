@@ -19,7 +19,7 @@ test -f "$build_dir/notebook/files/practice.ipynb"
 test -f "$build_dir/notebook/files/practice.csv"
 test -f "$build_dir/notebook/files/check_setup.ipynb"
 cp site/index.html site/exam-mode.json site/exam-mode.css site/exam-mode.js site/analytics.js \
-    site/local-backup.css site/local-backup.js "$build_dir/"
+    site/local-backup.css site/local-backup.js site/pc-file.js "$build_dir/"
 
 python3 - "$build_dir" <<'EXAM_ASSETS'
 from hashlib import sha256
@@ -51,6 +51,9 @@ for filename, prefix in (
         ):
             version = sha256((root / asset).read_bytes()).hexdigest()[:12]
             assets += template.format(url=f"{prefix}{asset}?v={version}") + "\n"
+    elif filename == "notebook/tree/index.html":
+        version = sha256((root / "pc-file.js").read_bytes()).hexdigest()[:12]
+        assets += f'<script defer src="{prefix}pc-file.js?v={version}"></script>\n'
     page.write_text(markup.replace("</head>", assets + "</head>"))
 EXAM_ASSETS
 
