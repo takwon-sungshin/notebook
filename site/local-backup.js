@@ -17,6 +17,8 @@
   let app;
   let context;
   let folder;
+  let backupStatus = "";
+  let sourceStatusTimer;
 
   const filesRail = document.createElement("div");
   filesRail.id = "notebook-files-rail";
@@ -498,7 +500,29 @@
 
   function sourceMessage(message) {
     fileMessage(message);
-    if (filesPanel.hidden && message) show(message.replaceAll("\n", " / "));
+    if (!filesPanel.hidden) return;
+    window.clearTimeout(sourceStatusTimer);
+    sourceStatusTimer = undefined;
+    status.textContent = message ? message.replaceAll("\n", " / ") : backupStatus;
+    status.title = message;
+    if (!message) return;
+    sourceStatusTimer = window.setTimeout(() => {
+      sourceStatusTimer = undefined;
+      status.textContent = backupStatus;
+      status.title = "";
+    }, 15000);
+  }
+
+  function notebookReloadMessage(name, before, after) {
+    let count = 0;
+    let first;
+    for (let i = 0; i < Math.max(before.length, after.length); i += 1) {
+      if (JSON.stringify(before[i]) === JSON.stringify(after[i])) continue;
+      count += 1;
+      first ??= i + 1;
+    }
+    if (!count) return "노트북 코드와 메모가 이미 같습니다. · " + name;
+    return "노트북 셀 " + count + "개 변경 · 첫 변경 " + first + "번 셀 · " + name;
   }
 
   async function readSource(connect, permission, report = sourceMessage) {
@@ -560,7 +584,7 @@
         return;
       }
       if (previousLink?.sourceHash === sourceHash && previousLink.browserHash === browserHash) {
-        report("이미 최신 버전입니다.");
+        report("노트북 코드와 메모가 이미 같습니다. · " + handle.name);
         return;
       }
 
@@ -575,10 +599,10 @@
       }
 
       const wasDirty = notebook.model.dirty;
-      let loadedCode;
+      let loadedCells;
       try {
         notebook.model.fromJSON(imported);
-        loadedCode = JSON.stringify(writtenCells(notebook.model.toJSON()));
+        loadedCells = writtenCells(notebook.model.toJSON());
         await notebook.save();
       } catch (error) {
         if (active()) {
@@ -587,7 +611,7 @@
         }
         throw error;
       }
-      const loadedHash = await digest(loadedCode);
+      const loadedHash = await digest(JSON.stringify(loadedCells));
       if (!active()) return;
       sourceLink = {
         file: handle,
@@ -597,7 +621,8 @@
       };
       try {
         await storage(sourceKey(path), sourceLink);
-        report(connect ? "PC 원본을 연결하고 불러왔습니다." : "PC 원본의 최신 버전을 불러왔습니다.");
+        report(connect ? "PC 원본을 연결하고 불러왔습니다."
+          : notebookReloadMessage(handle.name, currentCells, loadedCells));
       } catch {
         report("불러왔습니다. 이 브라우저에 파일 연결을 기억하지 못했습니다.");
       }
@@ -694,7 +719,7 @@
     const folderPath = notebookFolder(notebook);
     const notebookPermission = sourceLink ? allowRead(sourceLink.file) : null;
     const requests = csvSources.map(link => ({ link, permission: allowRead(link.file) }));
-    const messages = [];
+    const messages = sourceLink ? [] : ["노트북 원본을 연결하면 노트북도 갱신됩니다."];
     csvBusy = true;
     updateSourceControls();
     sourceMessage("");
@@ -728,7 +753,8 @@
   chooseCsvSource.addEventListener("click", () => void connectCsvSource());
 
   function show(message) {
-    status.textContent = message;
+    backupStatus = message;
+    if (!sourceStatusTimer) status.textContent = message;
   }
 
   function saved(directory, file, time) {
