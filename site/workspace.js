@@ -15,6 +15,112 @@
     }
   }
 
+  function enableTitleEditing(app) {
+    const title = document.querySelector("#jp-title h1");
+    if (!title) return;
+
+    title.parentElement.onclick = null;
+    title.setAttribute("role", "button");
+    title.tabIndex = 0;
+    title.title = "노트북 이름 바꾸기";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "notebook-title-input";
+    input.setAttribute("aria-label", "노트북 이름");
+    input.title = "Enter로 저장 · Esc로 취소";
+    input.hidden = true;
+    title.after(input);
+
+    let context;
+    function stopEditing(restoreFocus) {
+      context = undefined;
+      title.hidden = false;
+      input.hidden = true;
+      if (restoreFocus) title.focus();
+    }
+
+    function startEditing() {
+      const current = app.shell.currentWidget?.context;
+      if (!current?.path.endsWith(".ipynb")) return;
+      context = current;
+      input.value = context.path.split("/").pop().slice(0, -6);
+      input.setCustomValidity("");
+      input.hidden = false;
+      title.hidden = true;
+      input.select();
+    }
+
+    title.addEventListener("click", startEditing);
+    title.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      startEditing();
+    });
+    input.addEventListener("input", () => input.setCustomValidity(""));
+    input.addEventListener("blur", () => {
+      if (context && !input.readOnly) stopEditing(false);
+    });
+    input.addEventListener("keydown", async event => {
+      if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (input.readOnly) return;
+      if (event.key === "Escape") {
+        stopEditing(true);
+        return;
+      }
+
+      const notebook = context;
+      const oldPath = notebook.path;
+      const stem = input.value.trim().replace(/\.ipynb$/i, "").trim();
+      if (!stem || /[<>:"/\\|?*\x00-\x1f]/.test(stem)) {
+        input.setCustomValidity("이름을 입력해 주세요. 파일 이름에 사용할 수 없는 특수문자는 빼 주세요.");
+        input.reportValidity();
+        return;
+      }
+
+      const name = stem + ".ipynb";
+      const parts = oldPath.split("/");
+      if (parts.pop() === name) {
+        stopEditing(true);
+        return;
+      }
+
+      input.readOnly = true;
+      try {
+        const rename = async () => {
+          const folder = await app.serviceManager.contents.get(parts.join("/"), { content: true });
+          if (folder.content.some(file => file.name === name)) return false;
+          if (notebook.model.dirty) await notebook.save();
+          await notebook.rename(name);
+          return true;
+        };
+        const renamed = navigator.locks
+          ? await navigator.locks.request("notebook-rename", rename)
+          : await rename();
+        if (renamed) {
+          title.textContent = stem;
+          const url = new URL(location.href);
+          url.searchParams.set("path", notebook.path);
+          history.replaceState(history.state, "", url);
+          stopEditing(true);
+        } else {
+          input.setCustomValidity("이 폴더에 같은 이름의 파일이 있습니다.");
+        }
+      } catch {
+        input.setCustomValidity("노트북 이름을 바꾸지 못했습니다. 다시 시도해 주세요.");
+      } finally {
+        input.readOnly = false;
+        if (!input.hidden) {
+          input.focus();
+          input.reportValidity();
+        }
+      }
+    });
+  }
+
   const deadline = Date.now() + 30000;
   const timer = window.setInterval(() => {
     const app = window.jupyterapp;
@@ -45,5 +151,6 @@
         }
       },
     });
+    void app.restored.then(() => enableTitleEditing(app));
   }, 100);
 })();

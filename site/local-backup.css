@@ -1,3 +1,25 @@
+#jp-title h1[role="button"]::after {
+  content: "✎";
+  margin-inline-start: 0.45em;
+  color: var(--jp-ui-font-color2);
+  font-size: 0.8em;
+}
+
+#jp-title h1[role="button"]:hover {
+  text-decoration: underline;
+}
+
+#jp-title .notebook-title-input:not([hidden]) {
+  width: clamp(8rem, 28vw, 24rem);
+  box-sizing: border-box;
+  padding: 0.2em 0.4em;
+  border: 1px solid var(--jp-border-color1);
+  border-radius: 0.25em;
+  background: var(--jp-layout-color0);
+  color: var(--jp-ui-font-color0);
+  font: inherit;
+}
+
 :root {
   --notebook-backup-height: 44px;
 }
