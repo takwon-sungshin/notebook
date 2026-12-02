@@ -285,7 +285,8 @@ html[data-notebook-presentation] #main.jp-ThemedContainer {
 }
 
 html[data-notebook-presentation] :is(
-  #notebook-files-rail, #notebook-files, #notebook-backup, .jp-Notebook-cell:not(.jp-CodeCell)
+  #notebook-files-rail, #notebook-files, #notebook-backup,
+  .jp-Notebook-cell:not(.jp-CodeCell), .jp-cell-toolbar, .jp-Notebook-footer
 ) {
   display: none;
 }
