@@ -43,12 +43,14 @@
     </div>
     <p class="notebook-file-status" role="status" hidden></p>
     <ul aria-label="노트북 폴더 파일 목록"></ul>
+    <button type="button" id="notebook-copy-path" hidden>경로 복사</button>
   `;
   const closeFiles = filesPanel.querySelector("header button");
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
   const fileStatus = filesPanel.querySelector(".notebook-file-status");
   const fileList = filesPanel.querySelector("ul");
+  const copyPath = filesPanel.querySelector("#notebook-copy-path");
   document.body.append(filesRail, filesPanel);
 
   function notebookFolder(documentContext) {
@@ -59,6 +61,49 @@
     fileStatus.textContent = message;
     fileStatus.hidden = !message;
   }
+
+  let pathTarget;
+
+  function hidePathMenu(restoreFocus = false) {
+    if (restoreFocus) pathTarget?.focus({ preventScroll: true });
+    pathTarget = undefined;
+    copyPath.hidden = true;
+  }
+
+  function openPathMenu(event) {
+    const target = event.target.closest("button[data-path]");
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pathTarget = target;
+    copyPath.hidden = false;
+    const rect = target.getBoundingClientRect();
+    const x = event.type === "contextmenu" ? event.clientX || rect.left : rect.left;
+    const y = event.type === "contextmenu" ? event.clientY || rect.bottom : rect.bottom;
+    copyPath.style.left = Math.max(0, Math.min(x, window.innerWidth - copyPath.offsetWidth - 4)) + "px";
+    copyPath.style.top = Math.max(0, Math.min(y, window.innerHeight - copyPath.offsetHeight - 4)) + "px";
+    copyPath.focus({ preventScroll: true });
+  }
+
+  fileList.addEventListener("contextmenu", openPathMenu);
+  fileList.addEventListener("click", openPathMenu);
+  document.addEventListener("pointerdown", event => {
+    if (!copyPath.contains(event.target)) hidePathMenu();
+  });
+  filesPanel.addEventListener("scroll", () => hidePathMenu());
+
+  copyPath.addEventListener("click", async () => {
+    const name = pathTarget?.dataset.path;
+    if (!name) return;
+    hidePathMenu(true);
+    fileMessage("");
+    try {
+      await navigator.clipboard.writeText(name);
+      fileMessage("경로를 복사했습니다.");
+    } catch {
+      fileMessage("이 경로를 직접 복사하세요. " + name);
+    }
+  });
 
   async function listFiles() {
     const documentContext = context;
@@ -84,9 +129,18 @@
             if (event.detail > 1) event.preventDefault();
           });
           item.replaceChildren(link);
+        } else if (file.type === "file") {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "notebook-data-file";
+          button.dataset.path = file.name;
+          button.textContent = file.name;
+          item.title = file.name + " · 오른쪽 클릭으로 경로 복사";
+          item.replaceChildren(button);
         }
         return item;
       });
+      hidePathMenu();
       fileList.replaceChildren(...entries);
     } catch {
       fileMessage("파일 목록을 불러오지 못했습니다.");
@@ -140,6 +194,7 @@
 
   function showFilePanel(open) {
     if (filesPanel.hidden === !open) return;
+    if (!open) hidePathMenu();
     filesPanel.hidden = !open;
     filesToggle.setAttribute("aria-expanded", String(open));
     if (open) void listFiles();
@@ -153,7 +208,8 @@
   filesPanel.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      closeFiles.click();
+      if (copyPath.hidden) closeFiles.click();
+      else hidePathMenu(true);
     }
   });
 

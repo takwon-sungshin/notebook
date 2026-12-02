@@ -198,3 +198,24 @@ html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
+
+#notebook-files .notebook-data-file {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: context-menu;
+}
+
+#notebook-files .notebook-data-file:hover {
+  color: #2b568e;
+}
+
+#notebook-copy-path {
+  position: fixed;
+  z-index: 1;
+  box-shadow: 0 0.25rem 0.75rem rgb(20 36 66 / 18%);
+}
