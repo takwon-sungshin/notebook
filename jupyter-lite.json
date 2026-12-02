@@ -20,11 +20,7 @@
                 }
               },
               {
-                "command": "notebook:create-new",
-                "args": {
-                  "isPalette": true,
-                  "kernelName": "python"
-                },
+                "command": "notebook-site:new-notebook",
                 "rank": 0
               },
               {

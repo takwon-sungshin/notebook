@@ -19,7 +19,7 @@ test -f "$build_dir/notebook/files/practice.ipynb"
 test -f "$build_dir/notebook/files/practice.csv"
 test -f "$build_dir/notebook/files/check_setup.ipynb"
 cp site/index.html site/exam-mode.json site/exam-mode.css site/exam-mode.js site/analytics.js \
-    site/local-backup.css site/local-backup.js site/pc-file.js "$build_dir/"
+    site/local-backup.css site/local-backup.js site/pc-file.js site/workspace.js "$build_dir/"
 
 python3 - "$build_dir" <<'EXAM_ASSETS'
 from hashlib import sha256
@@ -30,6 +30,7 @@ root = Path(sys.argv[1])
 css_hash = sha256((root / "exam-mode.css").read_bytes()).hexdigest()[:12]
 js_hash = sha256((root / "exam-mode.js").read_bytes()).hexdigest()[:12]
 analytics_hash = sha256((root / "analytics.js").read_bytes()).hexdigest()[:12]
+workspace_hash = sha256((root / "workspace.js").read_bytes()).hexdigest()[:12]
 for filename, prefix in (
     ("index.html", "./"),
     ("notebook/tree/index.html", "../../"),
@@ -44,6 +45,8 @@ for filename, prefix in (
         f'<script defer src="{prefix}exam-mode.js?v={js_hash}"></script>\n'
         f'<script defer src="{prefix}analytics.js?v={analytics_hash}" data-page="{analytics_path}"></script>\n'
     )
+    if filename != "index.html":
+        assets += f'<script defer src="{prefix}workspace.js?v={workspace_hash}"></script>\n'
     if filename == "notebook/notebooks/index.html":
         for asset, template in (
             ("local-backup.css", '<link rel="stylesheet" href="{url}">'),

@@ -11,11 +11,8 @@
           },
           {
             "name": "new-notebook",
-            "command": "notebook:create-new",
+            "command": "notebook-site:new-notebook",
             "label": "New Notebook",
-            "args": {
-              "kernelName": "python"
-            },
             "rank": 1000
           }
         ]
