@@ -208,13 +208,14 @@
   }) : null;
   database?.catch(() => {});
 
-  async function storage(key, value) {
+  async function storage(key, value, previousKey) {
     const db = await database;
     return new Promise((resolve, reject) => {
       const writing = value !== undefined;
       const tx = db.transaction("locations", writing ? "readwrite" : "readonly");
       const store = tx.objectStore("locations");
       const request = writing ? store.put(value, key) : store.get(key);
+      if (previousKey) store.delete(previousKey);
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(tx.error);
     });
@@ -290,6 +291,69 @@
     } catch {
       if (current()) show("PC 사본 저장에 실패했습니다. 브라우저에 저장된 파일은 File → Download로 받을 수 있습니다.");
     }
+  }
+
+  async function renameNotebook(notebook, name) {
+    const dirty = notebook.model.dirty;
+    const rename = async () => {
+      if (dirty) await notebook.save();
+      await notebook.rename(name);
+    };
+    if (!supported) return rename();
+
+    const oldPath = notebook.path;
+    const parts = oldPath.split("/");
+    const oldName = parts.pop();
+    const newPath = [...parts, name].join("/");
+    const oldKey = "notebook:" + oldPath;
+    const newKey = "notebook:" + newPath;
+    let renamedBackup = false;
+
+    const problem = await navigator.locks.request("notebook-local-backup", async () => {
+      const directory = await storage("folder");
+      const record = directory && await storage(oldKey);
+      if (!record || !(await directory.isSameEntry(record.directory))) return rename();
+      const file = record.file;
+
+      if (await directory.queryPermission({ mode: "readwrite" }) !== "granted") {
+        return "연결한 PC 폴더에 쓰기 권한이 필요합니다.";
+      }
+      try {
+        await file.getFile();
+      } catch (error) {
+        if (error.name === "NotFoundError") return rename();
+        throw error;
+      }
+
+      const pcName = file.name;
+      if (pcName !== name) {
+        try {
+          await directory.getFileHandle(name);
+          return "연결한 PC 폴더에 같은 이름의 파일이 있습니다.";
+        } catch (error) {
+          if (error.name === "TypeMismatchError") return "연결한 PC 폴더에 같은 이름의 항목이 있습니다.";
+          if (error.name !== "NotFoundError") throw error;
+        }
+        if (typeof file.move !== "function") return "이 브라우저에서는 PC 사본의 이름을 바꿀 수 없습니다.";
+      }
+
+      await rename();
+      try {
+        if (pcName !== name) await file.move(name);
+        await storage(newKey, record, oldKey);
+        renamedBackup = true;
+      } catch {
+        if (file.name !== pcName) await file.move(pcName);
+        await notebook.rename(oldName);
+        return "PC 사본의 이름을 바꾸지 못했습니다. 노트북 이름을 유지했습니다.";
+      }
+    });
+
+    if (renamedBackup) {
+      void restoreStatus();
+      if (dirty) void backup(notebook);
+    }
+    return problem;
   }
 
   function onSave(sender, state) {
@@ -403,6 +467,13 @@
     app = window.jupyterapp;
     if (app || Date.now() > deadline) window.clearInterval(timer);
     if (!app) return;
+    app.commands.addCommand("notebook-site:rename-with-pc-backup", {
+      execute: ({ path, name }) => {
+        const notebook = app.shell.currentWidget?.context;
+        if (notebook?.path !== path) throw new Error("The active notebook has changed.");
+        return renameNotebook(notebook, name);
+      },
+    });
     await app.restored;
     if (supported) folder = await storage("folder").catch(() => undefined);
     app.shell.currentChanged.connect(bindNotebook);

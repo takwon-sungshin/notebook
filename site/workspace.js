@@ -92,22 +92,20 @@
       try {
         const rename = async () => {
           const folder = await app.serviceManager.contents.get(parts.join("/"), { content: true });
-          if (folder.content.some(file => file.name === name)) return false;
-          if (notebook.model.dirty) await notebook.save();
-          await notebook.rename(name);
-          return true;
+          if (folder.content.some(file => file.name === name)) return "이 폴더에 같은 이름의 파일이 있습니다.";
+          return app.commands.execute("notebook-site:rename-with-pc-backup", { path: oldPath, name });
         };
-        const renamed = navigator.locks
+        const problem = navigator.locks
           ? await navigator.locks.request("notebook-rename", rename)
           : await rename();
-        if (renamed) {
+        if (problem) {
+          input.setCustomValidity(problem);
+        } else {
           title.textContent = stem;
           const url = new URL(location.href);
           url.searchParams.set("path", notebook.path);
           history.replaceState(history.state, "", url);
           stopEditing(true);
-        } else {
-          input.setCustomValidity("이 폴더에 같은 이름의 파일이 있습니다.");
         }
       } catch {
         input.setCustomValidity("노트북 이름을 바꾸지 못했습니다. 다시 시도해 주세요.");
