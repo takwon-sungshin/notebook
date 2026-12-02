@@ -13,18 +13,7 @@
     },
     "litePluginSettings": {
       "@jupyterlite/pyodide-kernel-extension:kernel": {
-        "disablePyPIFallback": true,
-        "loadPyodideOptions": {
-          "packages": [
-            "numpy",
-            "pandas",
-            "matplotlib",
-            "scipy",
-            "statsmodels",
-            "scikit-learn",
-            "sympy"
-          ]
-        }
+        "disablePyPIFallback": true
       }
     }
   }
