@@ -17,21 +17,39 @@
   let context;
   let folder;
 
-  const filesPanel = document.createElement("details");
+  const filesRail = document.createElement("div");
+  filesRail.id = "notebook-files-rail";
+  filesRail.hidden = true;
+  const filesToggle = document.createElement("button");
+  filesToggle.type = "button";
+  filesToggle.textContent = "파일";
+  filesToggle.setAttribute("aria-controls", "notebook-files");
+  filesToggle.setAttribute("aria-expanded", "false");
+  filesRail.append(filesToggle);
+
+  const filesPanel = document.createElement("aside");
   filesPanel.id = "notebook-files";
+  filesPanel.hidden = true;
+  filesPanel.setAttribute("aria-label", "노트북 파일");
   filesPanel.innerHTML = `
-    <summary>파일</summary>
-    <section aria-label="노트북과 같은 폴더의 파일">
+    <header>
+      <h2>파일</h2>
+      <button type="button" aria-label="파일 패널 닫기">×</button>
+    </header>
+    <div class="notebook-file-drop">
+      <p>파일을 여기로 끌어다 놓으세요.</p>
       <button type="button">내 PC에서 파일 추가</button>
       <input type="file" multiple hidden>
-      <p role="status" hidden></p>
-      <ul aria-label="노트북 폴더 파일 목록"></ul>
-    </section>
+    </div>
+    <p class="notebook-file-status" role="status" hidden></p>
+    <ul aria-label="노트북 폴더 파일 목록"></ul>
   `;
-  const addFiles = filesPanel.querySelector("button");
+  const closeFiles = filesPanel.querySelector("header button");
+  const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
-  const fileStatus = filesPanel.querySelector("p");
+  const fileStatus = filesPanel.querySelector(".notebook-file-status");
   const fileList = filesPanel.querySelector("ul");
+  document.body.append(filesRail, filesPanel);
 
   function notebookFolder(documentContext) {
     return documentContext.path.split("/").slice(0, -1).join("/");
@@ -44,7 +62,7 @@
 
   async function listFiles() {
     const documentContext = context;
-    if (!filesPanel.open || !documentContext) return;
+    if (filesPanel.hidden || !documentContext) return;
     const folderPath = notebookFolder(documentContext);
     try {
       const folderModel = await app.serviceManager.contents.get(folderPath, { content: true });
@@ -106,13 +124,28 @@
     ].filter(Boolean).join(" · "));
   }
 
-  addFiles.addEventListener("click", () => input.click());
-  bar.prepend(filesPanel);
-  filesPanel.addEventListener("toggle", () => void listFiles());
-  input.addEventListener("change", async () => {
-    const selected = Array.from(input.files);
-    input.value = "";
-    if (!selected.length || !context) return;
+  function showFilePanel(open) {
+    if (filesPanel.hidden === !open) return;
+    filesPanel.hidden = !open;
+    filesToggle.setAttribute("aria-expanded", String(open));
+    if (open) void listFiles();
+  }
+
+  filesToggle.addEventListener("click", () => showFilePanel(filesPanel.hidden));
+  closeFiles.addEventListener("click", () => {
+    showFilePanel(false);
+    filesToggle.focus();
+  });
+  filesPanel.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      closeFiles.click();
+    }
+  });
+
+  async function uploadFiles(files) {
+    const selected = Array.from(files);
+    if (!selected.length || !context || addFiles.disabled) return;
     const folderPath = notebookFolder(context);
     addFiles.disabled = true;
     fileMessage("파일을 추가하는 중…");
@@ -128,6 +161,42 @@
       fileMessage("파일을 추가하지 못했습니다.");
     } finally {
       addFiles.disabled = false;
+    }
+  }
+
+  addFiles.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    void uploadFiles(input.files);
+    input.value = "";
+  });
+
+  function isFileDrag(event) {
+    return !!context && event.dataTransfer?.types.includes("Files");
+  }
+
+  window.addEventListener("dragover", event => {
+    if (!isFileDrag(event) || event.defaultPrevented) return;
+    event.preventDefault();
+    const overRail = filesRail.contains(event.target);
+    if (overRail) showFilePanel(true);
+    const canDrop = (overRail || filesPanel.contains(event.target)) && !addFiles.disabled;
+    event.dataTransfer.dropEffect = canDrop ? "copy" : "none";
+    filesPanel.toggleAttribute("data-dragging", canDrop);
+  });
+
+  window.addEventListener("dragleave", event => {
+    if (!event.relatedTarget || !filesPanel.contains(event.relatedTarget)) {
+      filesPanel.removeAttribute("data-dragging");
+    }
+  });
+
+  window.addEventListener("drop", event => {
+    if (!isFileDrag(event) || event.defaultPrevented) return;
+    event.preventDefault();
+    filesPanel.removeAttribute("data-dragging");
+    if (filesPanel.contains(event.target) || filesRail.contains(event.target)) {
+      showFilePanel(true);
+      void uploadFiles(event.dataTransfer.files);
     }
   });
 
@@ -311,6 +380,8 @@
     context?.pathChanged.disconnect(listFiles);
     context = next?.path.endsWith(".ipynb") ? next : undefined;
     bar.hidden = !context;
+    filesRail.hidden = !context;
+    if (!context) showFilePanel(false);
     const documentContext = context;
     action.disabled = !!documentContext && !documentContext.isReady;
     if (action.disabled) {

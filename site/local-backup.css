@@ -44,44 +44,128 @@ html[data-exam-view] #notebook-backup:not([hidden]) {
   white-space: nowrap;
 }
 
-#notebook-files {
-  flex: none;
+:root {
+  --notebook-file-rail: 54px;
+  --notebook-file-width: 260px;
 }
 
-#notebook-files summary {
-  padding: 0.35rem 0.6rem;
-  border: 1px solid #2b568e;
-  border-radius: 0.3rem;
+html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
+  left: calc(var(--exam-rail-width, 0px) + var(--notebook-file-rail));
+}
+
+@media (min-width: 880px) {
+  html:has(#notebook-files:not([hidden])) #main.jp-ThemedContainer {
+    left: calc(var(--exam-rail-width, 0px) + var(--notebook-file-rail) + var(--notebook-file-width));
+  }
+}
+
+#notebook-files-rail:not([hidden]),
+#notebook-files:not([hidden]) {
+  position: fixed;
+  z-index: 89;
+  top: var(--exam-banner-height, 0px);
+  bottom: var(--notebook-backup-height);
+  box-sizing: border-box;
+  border-right: 1px solid #d5dfec;
+  color: #142442;
+  font: 0.85rem system-ui, sans-serif;
+}
+
+#notebook-files-rail:not([hidden]) {
+  left: var(--exam-rail-width, 0px);
+  width: var(--notebook-file-rail);
+  padding: 0.6rem 0.3rem;
+  background: #f5f7fb;
+}
+
+#notebook-files-rail button,
+#notebook-files button {
+  padding: 0.45rem;
+  border: 1px solid #c7d3e4;
+  border-radius: 0.35rem;
   background: #fff;
   color: #142442;
   cursor: pointer;
+  font: inherit;
 }
 
-#notebook-files section {
-  position: absolute;
-  inset: auto auto calc(100% + 0.35rem) 0.75rem;
-  box-sizing: border-box;
-  width: min(19rem, calc(100% - 1.5rem));
-  max-height: min(50vh, 24rem);
+#notebook-files-rail button {
+  width: 100%;
+  font-weight: 650;
+}
+
+#notebook-files-rail button[aria-expanded="true"] {
+  border-color: #582f82;
+  background: #eee8f5;
+  color: #582f82;
+}
+
+#notebook-files:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  left: calc(var(--exam-rail-width, 0px) + var(--notebook-file-rail));
+  width: min(var(--notebook-file-width), calc(100% - var(--notebook-file-rail) - 2 * var(--exam-rail-width, 0px)));
+  padding: 0.8rem;
   overflow: auto;
-  padding: 0.65rem;
-  border: 1px solid #d5dfec;
-  border-radius: 0.5rem;
   background: #fff;
-  box-shadow: 0 0.4rem 1rem rgb(20 36 66 / 15%);
 }
 
-#notebook-files p {
-  margin: 0.65rem 0 0;
+@media (max-width: 879px) {
+  #notebook-files:not([hidden]) {
+    box-shadow: 0.4rem 0 1rem rgb(20 36 66 / 14%);
+  }
+}
+
+#notebook-files header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#notebook-files h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+#notebook-files header button {
+  border-color: transparent;
+  padding: 0.3rem 0.55rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+#notebook-files .notebook-file-drop {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+  padding: 0.7rem;
+  border: 1px dashed #9cabc2;
+  border-radius: 0.4rem;
+  background: #f5f7fb;
+}
+
+#notebook-files[data-dragging] .notebook-file-drop {
+  border-color: #582f82;
+  background: #eee8f5;
+}
+
+#notebook-files p,
+#notebook-files ul {
+  margin: 0;
+}
+
+#notebook-files p,
+#notebook-files li {
   overflow-wrap: anywhere;
 }
 
 #notebook-files ul {
-  margin: 0.5rem 0 0;
-  padding-left: 1.1rem;
+  padding: 0;
+  list-style: none;
 }
 
 #notebook-files li {
-  padding: 0.3rem 0;
-  overflow-wrap: anywhere;
+  padding: 0.45rem 0.1rem;
+  border-bottom: 1px solid #e5ebf3;
 }
