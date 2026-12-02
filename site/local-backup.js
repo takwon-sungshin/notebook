@@ -4,20 +4,18 @@
   bar.id = "notebook-backup";
   bar.hidden = true;
 
-  const choose = document.createElement("button");
-  choose.type = "button";
-  choose.textContent = "내 PC 폴더 연결";
-  choose.hidden = !supported;
+  const action = document.createElement("button");
+  action.type = "button";
+  action.textContent = supported ? "내 PC 폴더 연결" : "내 PC에 저장";
 
   const status = document.createElement("span");
   status.setAttribute("role", "status");
-  bar.append(choose, status);
+  bar.append(action, status);
   document.body.append(bar);
 
   let app;
   let context;
   let folder;
-  let choosing = false;
 
   const database = supported ? new Promise((resolve, reject) => {
     const request = indexedDB.open("Python Notebook Backup", 1);
@@ -121,7 +119,7 @@
     const directory = folder;
     if (!documentContext) return;
     if (!supported) {
-      show("브라우저에 자동 저장 · PC 사본은 File → Download");
+      show("브라우저에 자동 저장 · 이 브라우저는 PC 폴더 연결을 지원하지 않습니다.");
       return;
     }
     if (!directory) {
@@ -153,20 +151,26 @@
     }
   }
 
-  async function chooseFolder() {
-    if (!context || choosing) return;
-    choosing = true;
-    choose.disabled = true;
+  async function saveToPC() {
+    const documentContext = context;
+    if (!documentContext || action.disabled) return;
+    action.disabled = true;
     try {
-      const selected = await window.showDirectoryPicker({ id: "python-notebook-backup", mode: "readwrite" });
-      await navigator.locks.request("notebook-local-backup", () => storage("folder", selected));
-      folder = selected;
-      await context.save();
+      if (supported) {
+        const selected = await window.showDirectoryPicker({ id: "python-notebook-backup", mode: "readwrite" });
+        await navigator.locks.request("notebook-local-backup", () => storage("folder", selected));
+        folder = selected;
+        await documentContext.save();
+      } else {
+        if (documentContext.model.dirty) await documentContext.save();
+        if (context === documentContext) await app.commands.execute("docmanager:download");
+      }
     } catch (error) {
-      if (error.name !== "AbortError") show("PC 사본을 저장할 폴더를 선택할 수 없습니다.");
+      if (error.name !== "AbortError") {
+        show(supported ? "PC 사본을 저장할 폴더를 선택할 수 없습니다." : "내 PC에 저장하지 못했습니다.");
+      }
     } finally {
-      choosing = false;
-      choose.disabled = false;
+      action.disabled = false;
     }
   }
 
@@ -182,7 +186,7 @@
     void restoreStatus();
   }
 
-  choose.addEventListener("click", chooseFolder);
+  action.addEventListener("click", saveToPC);
 
   const deadline = Date.now() + 30000;
   const timer = window.setInterval(async () => {
