@@ -168,6 +168,16 @@ html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
   font: inherit;
 }
 
+#notebook-files .notebook-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+#notebook-files .notebook-file-status {
+  white-space: pre-line;
+}
+
 #notebook-files .notebook-source p {
   margin-top: 0.35rem;
   color: #465a77;

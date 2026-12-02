@@ -41,8 +41,12 @@
       </div>
     </header>
     <section class="notebook-source" aria-label="PC 원본" hidden>
-      <button type="button" data-source-choose>PC 원본 연결</button>
+      <div class="notebook-source-actions">
+        <button type="button" data-source-choose>PC 원본 연결</button>
+        <button type="button" data-csv-source-choose>CSV 원본 연결</button>
+      </div>
       <p data-source-name hidden></p>
+      <p data-csv-source-names hidden></p>
     </section>
     <div class="notebook-file-drop">
       <p>파일을 여기로 끌어다 놓으세요.</p>
@@ -62,6 +66,8 @@
   const sourcePanel = filesPanel.querySelector(".notebook-source");
   const chooseSource = sourcePanel.querySelector("[data-source-choose]");
   const sourceName = sourcePanel.querySelector("[data-source-name]");
+  const chooseCsvSource = sourcePanel.querySelector("[data-csv-source-choose]");
+  const csvSourceNames = sourcePanel.querySelector("[data-csv-source-names]");
   sourcePanel.hidden = !sourceSupported;
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
@@ -424,17 +430,26 @@
 
   const reloadSourceCommand = "notebook-site:reload-pc-source";
   let sourceLink;
+  let csvSources = [];
   let sourceBusy = false;
+  let csvBusy = false;
 
   function sourceKey(path) {
     return "source:" + path;
   }
 
+  function csvSourceKey(folderPath) {
+    return "csv-sources:" + folderPath;
+  }
+
   function updateSourceControls() {
-    chooseSource.disabled = sourceBusy || !context?.isReady;
+    chooseSource.disabled = sourceBusy || csvBusy || !context?.isReady;
+    chooseCsvSource.disabled = chooseSource.disabled;
     chooseSource.textContent = sourceLink ? "원본 변경" : "PC 원본 연결";
     sourceName.hidden = !sourceLink;
     sourceName.textContent = sourceLink?.file.name ?? "";
+    csvSourceNames.hidden = csvSources.length === 0;
+    csvSourceNames.textContent = csvSources.length ? "연결된 CSV · " + csvSources.map(link => link.name).join(", ") : "";
     app.commands.notifyCommandChanged(reloadSourceCommand);
   }
 
@@ -443,13 +458,18 @@
     const notebook = context;
     const path = notebook?.path;
     sourceLink = undefined;
+    csvSources = [];
     updateSourceControls();
     if (!notebook) return;
     try {
       await notebook.ready;
-      const record = await storage(sourceKey(path));
+      const [record, links] = await Promise.all([
+        storage(sourceKey(path)),
+        storage(csvSourceKey(notebookFolder(notebook))),
+      ]);
       if (context !== notebook || context.path !== path) return;
       if (record && record.created === notebook.contentsModel?.created) sourceLink = record;
+      csvSources = links ?? [];
       updateSourceControls();
     } catch {
       updateSourceControls();
@@ -478,10 +498,10 @@
 
   function sourceMessage(message) {
     fileMessage(message);
-    if (filesPanel.hidden && message) show(message);
+    if (filesPanel.hidden && message) show(message.replaceAll("\n", " / "));
   }
 
-  async function readSource(connect) {
+  async function readSource(connect, permission, report = sourceMessage) {
     const notebook = context;
     if (sourceBusy || !notebook?.isReady || (!connect && !sourceLink)) return;
 
@@ -490,7 +510,7 @@
     const previousLink = connect ? undefined : sourceLink;
     sourceBusy = true;
     updateSourceControls();
-    sourceMessage("");
+    report("");
     try {
       let handle = previousLink?.file;
       if (connect) {
@@ -501,11 +521,11 @@
         });
         const backupRecord = supported && await storage("notebook:" + path);
         if (backupRecord && await handle.isSameEntry(backupRecord.file)) {
-          sourceMessage("이 파일은 웹 자동저장 사본입니다. PC에서 편집하는 원본을 선택하세요.");
+          report("이 파일은 웹 자동저장 사본입니다. PC에서 편집하는 원본을 선택하세요.");
           return;
         }
-      } else if (await handle.requestPermission({ mode: "read" }) !== "granted") {
-        sourceMessage("PC 원본을 읽으려면 브라우저에서 접근을 허용하세요.");
+      } else if (!(await (permission ?? allowRead(handle)))) {
+        report("PC 원본을 읽으려면 브라우저에서 접근을 허용하세요.");
         return;
       }
 
@@ -514,7 +534,7 @@
       try {
         imported = JSON.parse(text);
       } catch {
-        sourceMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
+        report("올바른 .ipynb 파일을 읽지 못했습니다.");
         return;
       }
       function validCell(cell) {
@@ -523,7 +543,7 @@
           (Array.isArray(cell.source) && cell.source.every(line => typeof line === "string"));
       }
       if (imported?.nbformat !== 4 || !Array.isArray(imported.cells) || !imported.cells.every(validCell)) {
-        sourceMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
+        report("올바른 .ipynb 파일을 읽지 못했습니다.");
         return;
       }
       const incoming = JSON.stringify(writtenCells(imported));
@@ -536,11 +556,11 @@
       const browserHash = await digest(currentCode);
       if (!active()) return;
       if (currentCode !== JSON.stringify(writtenCells(notebook.model.toJSON()))) {
-        sourceMessage("웹 노트북에 편집이 진행 중입니다. 작업을 마친 뒤 다시 불러오세요.");
+        report("웹 노트북에 편집이 진행 중입니다. 작업을 마친 뒤 다시 불러오세요.");
         return;
       }
       if (previousLink?.sourceHash === sourceHash && previousLink.browserHash === browserHash) {
-        sourceMessage("이미 최신 버전입니다.");
+        report("이미 최신 버전입니다.");
         return;
       }
 
@@ -549,7 +569,10 @@
         : currentCells.some(([, value, attachments]) => value?.trim() || attachments);
       if (hasEdits && currentCode !== incoming && !window.confirm(
         "웹 노트북의 코드 또는 메모를 “" + handle.name + "”의 내용으로 바꿀까요?"
-      )) return;
+      )) {
+        report("노트북 불러오기를 취소했습니다.");
+        return;
+      }
 
       const wasDirty = notebook.model.dirty;
       let loadedCode;
@@ -574,14 +597,14 @@
       };
       try {
         await storage(sourceKey(path), sourceLink);
-        sourceMessage(connect ? "PC 원본을 연결하고 불러왔습니다." : "PC 원본의 최신 버전을 불러왔습니다.");
+        report(connect ? "PC 원본을 연결하고 불러왔습니다." : "PC 원본의 최신 버전을 불러왔습니다.");
       } catch {
-        sourceMessage("불러왔습니다. 이 브라우저에 파일 연결을 기억하지 못했습니다.");
+        report("불러왔습니다. 이 브라우저에 파일 연결을 기억하지 못했습니다.");
       }
     } catch (error) {
       if (error.name === "AbortError") return;
-      if (error.name === "NotFoundError") sourceMessage("PC 원본을 찾을 수 없습니다. 원본을 다시 선택하세요.");
-      else sourceMessage("PC 원본을 불러오지 못했습니다. 파일을 확인하고 다시 시도하세요.");
+      if (error.name === "NotFoundError") report("PC 원본을 찾을 수 없습니다. 원본을 다시 선택하세요.");
+      else report("PC 원본을 불러오지 못했습니다. 파일을 확인하고 다시 시도하세요.");
     } finally {
       sourceBusy = false;
       updateSourceControls();
@@ -589,6 +612,120 @@
   }
 
   chooseSource.addEventListener("click", () => void readSource(true));
+
+  function allowRead(file) {
+    return file.requestPermission({ mode: "read" }).then(value => value === "granted").catch(() => false);
+  }
+
+  async function loadCsv(folderPath, handle, connect) {
+    const file = await handle.getFile();
+    if (!/\.csv$/i.test(file.name)) throw new Error("CSV 파일을 선택하세요.");
+    const incoming = await readFile(file);
+    const sourceHash = await digest(incoming);
+    const path = folderPath ? folderPath + "/" + file.name : file.name;
+    const apiPath = path.replaceAll("%", "%25");
+
+    const save = async () => {
+      const contents = app.serviceManager.contents;
+      const links = await storage(csvSourceKey(folderPath)) ?? [];
+      const previous = links.find(link => link.name === file.name);
+      if (!connect && (!previous || !(await previous.file.isSameEntry(handle)))) {
+        throw new Error("연결이 바뀌었습니다. 노트북을 다시 열어 주세요.");
+      }
+      const listing = await contents.get(folderPath.replaceAll("%", "%25"), { content: true });
+      const existing = listing.content.find(entry => entry.name === file.name);
+      if (!connect && !existing) throw new Error("웹 파일이 없습니다. CSV 원본을 다시 연결하세요.");
+      if (existing && existing.type !== "file") throw new Error("작업 폴더에 같은 이름의 항목이 있습니다.");
+
+      let changed = !existing;
+      if (existing) {
+        const current = await contents.get(apiPath, { content: true });
+        if (current.path !== path) throw new Error("갱신할 CSV를 찾을 수 없습니다.");
+        const currentBytes = current.format === "base64"
+          ? current.content ?? ""
+          : await readFile(new Blob([current.content ?? ""]));
+        changed = currentBytes !== incoming;
+        if (changed && previous?.hash !== await digest(currentBytes) && !window.confirm(
+          "웹의 “" + file.name + "” 파일을 PC 원본의 내용으로 바꿀까요?"
+        )) return { links, message: file.name + " · 취소" };
+      }
+      if (changed) await contents.save(apiPath, { name: file.name, type: "file", format: "base64", content: incoming });
+      const updated = [...links.filter(link => link.name !== file.name), { name: file.name, file: handle, hash: sourceHash }];
+      await storage(csvSourceKey(folderPath), updated);
+      const result = connect ? "연결됨" : changed ? "갱신됨" : "이미 최신 버전";
+      return { links: updated, message: file.name + " · " + result };
+    };
+
+    return navigator.locks ? navigator.locks.request("notebook-file-upload:" + folderPath, save) : save();
+  }
+
+  async function connectCsvSource() {
+    const notebook = context;
+    if (sourceBusy || csvBusy || !notebook?.isReady) return;
+    const folderPath = notebookFolder(notebook);
+    csvBusy = true;
+    updateSourceControls();
+    sourceMessage("");
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        id: "python-csv-source",
+        types: [{ description: "CSV 데이터", accept: { "text/csv": [".csv"] } }],
+        excludeAcceptAllOption: true,
+      });
+      if (context !== notebook) return;
+      const { links, message } = await loadCsv(folderPath, handle, true);
+      if (context !== notebook) return;
+      csvSources = links;
+      await listFiles();
+      sourceMessage(message);
+    } catch (error) {
+      if (error.name !== "AbortError") sourceMessage(error.message || "CSV 원본을 연결하지 못했습니다.");
+    } finally {
+      csvBusy = false;
+      updateSourceControls();
+    }
+  }
+
+  async function reloadLinkedSources() {
+    const notebook = context;
+    if (sourceBusy || csvBusy || !notebook?.isReady) return;
+    if (!csvSources.length) return readSource(false);
+
+    const folderPath = notebookFolder(notebook);
+    const notebookPermission = sourceLink ? allowRead(sourceLink.file) : null;
+    const requests = csvSources.map(link => ({ link, permission: allowRead(link.file) }));
+    const messages = [];
+    csvBusy = true;
+    updateSourceControls();
+    sourceMessage("");
+    try {
+      if (sourceLink) await readSource(false, notebookPermission, message => {
+        if (message) messages.push(message);
+      });
+      for (const { link, permission } of requests) {
+        if (context !== notebook) return;
+        try {
+          if (!(await permission)) throw new Error("PC 원본 읽기 권한이 필요합니다.");
+          if (context !== notebook) return;
+          const result = await loadCsv(folderPath, link.file, false);
+          if (context !== notebook) return;
+          csvSources = result.links;
+          messages.push(result.message);
+        } catch (error) {
+          messages.push(link.name + " · " + (error.name === "NotFoundError"
+            ? "PC 원본을 찾을 수 없습니다."
+            : error.message || "갱신하지 못했습니다."));
+        }
+      }
+      await listFiles();
+      if (context === notebook) sourceMessage(messages.join("\n"));
+    } finally {
+      csvBusy = false;
+      updateSourceControls();
+    }
+  }
+
+  chooseCsvSource.addEventListener("click", () => void connectCsvSource());
 
   function show(message) {
     status.textContent = message;
@@ -859,9 +996,9 @@
     if (!app) return;
     app.commands.addCommand(reloadSourceCommand, {
       label: "최신 버전 불러오기",
-      isVisible: () => Boolean(sourceLink),
-      isEnabled: () => Boolean(sourceLink && context?.isReady && !sourceBusy),
-      execute: () => readSource(false),
+      isVisible: () => Boolean(sourceLink || csvSources.length),
+      isEnabled: () => Boolean((sourceLink || csvSources.length) && context?.isReady && !sourceBusy && !csvBusy),
+      execute: reloadLinkedSources,
     });
     app.commands.addCommand("notebook-site:rename-with-pc-backup", {
       execute: ({ path, name }) => {
