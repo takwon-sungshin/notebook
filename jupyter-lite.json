@@ -44,6 +44,15 @@
                 "rank": 5.4
               }
             ]
+          },
+          {
+            "id": "jp-mainmenu-view",
+            "items": [
+              {
+                "command": "notebook-site:presentation",
+                "rank": 5
+              }
+            ]
           }
         ]
       },

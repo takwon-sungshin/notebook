@@ -273,3 +273,42 @@ html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
 #notebook-file-menu #notebook-delete-file {
   color: #a72a2a;
 }
+
+html[data-notebook-presentation] {
+  --notebook-backup-height: 0px;
+  --notebook-file-rail: 0px;
+  --notebook-file-width: 0px;
+}
+
+html[data-notebook-presentation] #main.jp-ThemedContainer {
+  top: calc(var(--exam-banner-height, 0px) + 42px);
+}
+
+html[data-notebook-presentation] :is(
+  #notebook-files-rail, #notebook-files, #notebook-backup, .jp-Notebook-cell:not(.jp-CodeCell)
+) {
+  display: none;
+}
+
+html[data-notebook-presentation] .jp-Notebook {
+  --jp-code-font-size: clamp(17px, 2vw, 23px);
+  --jp-content-font-size1: clamp(17px, 1.9vw, 22px);
+}
+
+html[data-notebook-presentation] .jp-Notebook :is(.jp-RenderedImage img, .jp-RenderedSVG svg) {
+  zoom: 1.25;
+}
+
+#notebook-presentation-exit:not([hidden]) {
+  position: fixed;
+  z-index: 90;
+  top: calc(var(--exam-banner-height, 0px) + 7px);
+  right: calc(var(--exam-rail-width, 0px) + 12px);
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #c7d3e4;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #142442;
+  cursor: pointer;
+  font: 0.8rem system-ui, sans-serif;
+}

@@ -144,6 +144,95 @@
     });
   }
 
+  function enablePresentation(app) {
+    const command = "notebook-site:presentation";
+    const root = document.documentElement;
+    const exit = document.createElement("button");
+    exit.id = "notebook-presentation-exit";
+    exit.type = "button";
+    exit.textContent = "발표 종료";
+    exit.hidden = true;
+    document.body.append(exit);
+
+    let notebook;
+    let lastCodeIndex;
+    let restoreTools;
+
+    function revealActiveCell(content) {
+      content.activate();
+      if (content.activeCell) void content.scrollToCell(content.activeCell).catch(() => {});
+    }
+
+    function showCodeCell(reveal = false) {
+      if (!notebook) return;
+      const isCode = cell => cell?.model.type === "code";
+      if (!isCode(notebook.activeCell)) {
+        const index = notebook.activeCellIndex;
+        const next = notebook.widgets.findIndex((cell, i) => i > index && isCode(cell));
+        const previous = notebook.widgets.findLastIndex((cell, i) => i < index && isCode(cell));
+        const forward = index >= lastCodeIndex;
+        const target = next >= 0 && (forward || previous < 0) ? next : previous;
+        if (target < 0) return;
+        notebook.activeCellIndex = target;
+        reveal = true;
+      }
+      lastCodeIndex = notebook.activeCellIndex;
+      if (reveal) revealActiveCell(notebook);
+    }
+
+    function onActiveCellChanged() {
+      window.requestAnimationFrame(() => showCodeCell());
+    }
+
+    function stopPresentation(restoreFocus) {
+      if (!notebook) return;
+      const previous = notebook;
+      notebook = undefined;
+      previous.activeCellChanged.disconnect(onActiveCellChanged);
+      root.removeAttribute("data-notebook-presentation");
+      exit.hidden = true;
+      restoreTools();
+      if (restoreFocus) window.requestAnimationFrame(() => {
+        if (!notebook && previous === app.shell.currentWidget?.content) revealActiveCell(previous);
+      });
+    }
+
+    exit.addEventListener("click", () => stopPresentation(true));
+    app.commands.addCommand(command, {
+      label: "발표 화면",
+      isVisible: () => Boolean(app.shell.currentWidget?.context?.path.endsWith(".ipynb")),
+      execute: () => {
+        const panel = app.shell.currentWidget;
+        const current = panel?.content;
+        if (notebook || !current?.activeCellChanged) return;
+        notebook = current;
+        lastCodeIndex = notebook.activeCellIndex;
+        notebook.activeCellChanged.connect(onActiveCellChanged);
+        const showHeader = app.commands.isToggled("application:toggle-top");
+        const tools = [app.shell.menu, panel.toolbar].filter(widget => !widget.isHidden);
+        if (showHeader) app.shell.collapseTop();
+        tools.forEach(widget => widget.hide());
+        restoreTools = () => {
+          if (showHeader) app.shell.expandTop();
+          tools.forEach(widget => {
+            if (!widget.isDisposed) widget.show();
+          });
+        };
+
+        root.setAttribute("data-notebook-presentation", "");
+        exit.hidden = false;
+        window.requestAnimationFrame(() => {
+          if (notebook === current) showCodeCell(true);
+        });
+      },
+    });
+
+    app.shell.currentChanged.connect(() => {
+      if (notebook && notebook !== app.shell.currentWidget?.content) stopPresentation(false);
+      app.commands.notifyCommandChanged(command);
+    });
+  }
+
   const deadline = Date.now() + 30000;
   const timer = window.setInterval(() => {
     const app = window.jupyterapp;
@@ -174,6 +263,9 @@
         }
       },
     });
-    void app.restored.then(() => enableTitleEditing(app));
+    void app.restored.then(() => {
+      enableTitleEditing(app);
+      if (document.body.dataset.notebook === "notebooks") enablePresentation(app);
+    });
   }, 100);
 })();
