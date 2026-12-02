@@ -4,6 +4,9 @@
     "appName": "파이썬 노트북",
     "defaultKernelName": "python",
     "settingsOverrides": {
+      "@jupyterlab/docmanager-extension:plugin": {
+        "autosaveInterval": 30
+      },
       "@jupyterlab/notebook-extension:tracker": {
         "autoStartDefaultKernel": true
       }

@@ -10,6 +10,7 @@ jupyter lite check --output-dir "$build_dir/notebook"
 test -f "$build_dir/notebook/tree/index.html"
 test -f "$build_dir/notebook/files/practice.ipynb"
 test -f "$build_dir/notebook/files/practice.csv"
+test -f "$build_dir/notebook/files/exam_check.ipynb"
 cp site/index.html "$build_dir/index.html"
 
 rm -rf dist
