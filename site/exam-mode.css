@@ -1,0 +1,59 @@
+html[data-exam-view] {
+  --exam-banner-height: 66px;
+  --exam-rail-width: 9px;
+}
+
+html[data-exam-view]::after {
+  content: "";
+  position: fixed;
+  z-index: 9999;
+  inset: var(--exam-banner-height) 0 0;
+  border-inline: var(--exam-rail-width) solid #ffad3d;
+  pointer-events: none;
+}
+
+html[data-exam-view] #main.jp-ThemedContainer {
+  top: var(--exam-banner-height);
+  right: var(--exam-rail-width);
+  left: var(--exam-rail-width);
+}
+
+html[data-exam-view] body > main {
+  margin-top: calc(var(--exam-banner-height) + 1.5rem);
+}
+
+#exam-mode-banner {
+  position: fixed;
+  z-index: 10000;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  height: var(--exam-banner-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem clamp(0.75rem, 4vw, 3rem);
+  border-bottom: 5px solid #ffad3d;
+  background: #251640;
+  color: #fff5df;
+  font-family: system-ui, sans-serif;
+}
+
+#exam-mode-banner[hidden] {
+  display: none;
+}
+
+#exam-mode-banner strong {
+  font-size: clamp(1.15rem, 3vw, 1.8rem);
+}
+
+#exam-mode-banner span {
+  flex-shrink: 0;
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  background: #ffad3d;
+  color: #251640;
+  font-size: clamp(0.9rem, 2.4vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}

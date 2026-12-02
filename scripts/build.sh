@@ -11,7 +11,27 @@ test -f "$build_dir/notebook/tree/index.html"
 test -f "$build_dir/notebook/files/practice.ipynb"
 test -f "$build_dir/notebook/files/practice.csv"
 test -f "$build_dir/notebook/files/check_setup.ipynb"
-cp site/index.html "$build_dir/index.html"
+cp site/index.html site/exam-mode.json site/exam-mode.css site/exam-mode.js "$build_dir/"
+
+python3 - "$build_dir" <<'EXAM_ASSETS'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+for filename, prefix in (
+    ("index.html", "./"),
+    ("notebook/tree/index.html", "../../"),
+    ("notebook/notebooks/index.html", "../../"),
+):
+    page = root / filename
+    markup = page.read_text()
+    assert markup.count("</head>") == 1, filename
+    assets = (
+        f'<link rel="stylesheet" href="{prefix}exam-mode.css">\n'
+        f'<script defer src="{prefix}exam-mode.js"></script>\n'
+    )
+    page.write_text(markup.replace("</head>", assets + "</head>"))
+EXAM_ASSETS
 
 rm -rf dist
 mv "$build_dir" dist
