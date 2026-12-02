@@ -43,3 +43,45 @@ html[data-exam-view] #notebook-backup:not([hidden]) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+#notebook-files {
+  flex: none;
+}
+
+#notebook-files summary {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #2b568e;
+  border-radius: 0.3rem;
+  background: #fff;
+  color: #142442;
+  cursor: pointer;
+}
+
+#notebook-files section {
+  position: absolute;
+  inset: auto auto calc(100% + 0.35rem) 0.75rem;
+  box-sizing: border-box;
+  width: min(19rem, calc(100% - 1.5rem));
+  max-height: min(50vh, 24rem);
+  overflow: auto;
+  padding: 0.65rem;
+  border: 1px solid #d5dfec;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 0.4rem 1rem rgb(20 36 66 / 15%);
+}
+
+#notebook-files p {
+  margin: 0.65rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+#notebook-files ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+}
+
+#notebook-files li {
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}

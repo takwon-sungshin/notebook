@@ -17,6 +17,120 @@
   let context;
   let folder;
 
+  const filesPanel = document.createElement("details");
+  filesPanel.id = "notebook-files";
+  filesPanel.innerHTML = `
+    <summary>파일</summary>
+    <section aria-label="노트북과 같은 폴더의 파일">
+      <button type="button">내 PC에서 파일 추가</button>
+      <input type="file" multiple hidden>
+      <p role="status" hidden></p>
+      <ul aria-label="노트북 폴더 파일 목록"></ul>
+    </section>
+  `;
+  const addFiles = filesPanel.querySelector("button");
+  const input = filesPanel.querySelector("input");
+  const fileStatus = filesPanel.querySelector("p");
+  const fileList = filesPanel.querySelector("ul");
+
+  function notebookFolder(documentContext) {
+    return documentContext.path.split("/").slice(0, -1).join("/");
+  }
+
+  function fileMessage(message) {
+    fileStatus.textContent = message;
+    fileStatus.hidden = !message;
+  }
+
+  async function listFiles() {
+    const documentContext = context;
+    if (!filesPanel.open || !documentContext) return;
+    const folderPath = notebookFolder(documentContext);
+    try {
+      const folderModel = await app.serviceManager.contents.get(folderPath, { content: true });
+      if (context !== documentContext || notebookFolder(context) !== folderPath) return;
+      const entries = folderModel.content.map(file => {
+        const item = document.createElement("li");
+        item.textContent = file.name + (file.type === "directory" ? "/" : "");
+        item.title = item.textContent;
+        return item;
+      });
+      fileList.replaceChildren(...entries);
+    } catch {
+      fileMessage("파일 목록을 불러오지 못했습니다.");
+    }
+  }
+
+  function readFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",", 2)[1] ?? "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function importFiles(selected, folderPath) {
+    const contents = app.serviceManager.contents;
+    const folderModel = await contents.get(folderPath, { content: true });
+    const used = new Set(folderModel.content.map(entry => entry.name));
+    const renamed = [];
+    const failed = [];
+    for (const file of selected) {
+      let name = file.name;
+      const dot = name.lastIndexOf(".");
+      const stem = dot > 0 ? name.slice(0, dot) : name;
+      const extension = dot > 0 ? name.slice(dot) : "";
+      for (let i = 2; used.has(name); i += 1) {
+        name = stem + " (" + i + ")" + extension;
+      }
+      try {
+        const notebook = extension.toLowerCase() === ".ipynb";
+        await contents.save(folderPath ? folderPath + "/" + name : name, {
+          name,
+          type: notebook ? "notebook" : "file",
+          format: notebook ? "json" : "base64",
+          content: notebook ? JSON.parse(await file.text()) : await readFile(file),
+        });
+        used.add(name);
+        if (name !== file.name) renamed.push(name);
+      } catch {
+        failed.push(file.name);
+      }
+    }
+    const added = selected.length - failed.length;
+    fileMessage([
+      added ? added + "개 파일 추가됨" : "",
+      renamed.length ? "같은 이름이 있어 " + renamed.join(", ") + "(으)로 추가했습니다." : "",
+      failed.length ? "추가하지 못한 파일: " + failed.join(", ") : "",
+    ].filter(Boolean).join(" · "));
+  }
+
+  addFiles.addEventListener("click", () => input.click());
+  bar.prepend(filesPanel);
+  filesPanel.addEventListener("toggle", () => void listFiles());
+  input.addEventListener("change", async () => {
+    const selected = Array.from(input.files);
+    input.value = "";
+    if (!selected.length || !context) return;
+    const folderPath = notebookFolder(context);
+    addFiles.disabled = true;
+    fileMessage("파일을 추가하는 중…");
+    try {
+      if (navigator.locks) {
+        await navigator.locks.request("notebook-file-upload:" + folderPath,
+          () => importFiles(selected, folderPath));
+      } else {
+        await importFiles(selected, folderPath);
+      }
+      await listFiles();
+    } catch {
+      fileMessage("파일을 추가하지 못했습니다.");
+    } finally {
+      addFiles.disabled = false;
+    }
+  });
+
   const database = supported ? new Promise((resolve, reject) => {
     const request = indexedDB.open("Python Notebook Backup", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("locations");
@@ -194,6 +308,7 @@
     if (context === next) return;
     context?.saveState.disconnect(onSave);
     context?.pathChanged.disconnect(restoreStatus);
+    context?.pathChanged.disconnect(listFiles);
     context = next?.path.endsWith(".ipynb") ? next : undefined;
     bar.hidden = !context;
     const documentContext = context;
@@ -205,6 +320,8 @@
     }
     context?.saveState.connect(onSave);
     context?.pathChanged.connect(restoreStatus);
+    context?.pathChanged.connect(listFiles);
+    void listFiles();
     void restoreStatus();
   }
 
