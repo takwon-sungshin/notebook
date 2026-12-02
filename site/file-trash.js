@@ -19,7 +19,7 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction("files", mode);
       const request = operation(tx.objectStore("files"));
-      tx.oncomplete = () => resolve(request.result);
+      tx.oncomplete = () => resolve(request?.result);
       tx.onabort = () => reject(tx.error);
     });
   }
@@ -32,9 +32,15 @@
     return path.split("/").slice(0, -1).join("/");
   }
 
+  function changeTrash(operation) {
+    return navigator.locks ? navigator.locks.request("notebook-site:trash", operation) : operation();
+  }
+
   function inFolder(path, operation) {
     const lock = "notebook-file-upload:" + folderOf(path);
-    return navigator.locks ? navigator.locks.request(lock, operation) : operation();
+    return navigator.locks
+      ? navigator.locks.request(lock, () => changeTrash(operation))
+      : operation();
   }
 
   async function move(app, path, remove, draft) {
@@ -115,7 +121,10 @@
       dialog.innerHTML = `
         <header>
           <h2 id="notebook-trash-title">휴지통</h2>
-          <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+          <form method="dialog">
+            <button type="button" class="notebook-trash-empty" disabled>비우기</button>
+            <button type="submit" autofocus>닫기</button>
+          </form>
         </header>
         <p role="status"></p>
         <ul aria-label="휴지통 파일"></ul>
@@ -125,10 +134,14 @@
 
     const list = dialog.querySelector("ul");
     const status = dialog.querySelector("[role=status]");
+    const emptyButton = dialog.querySelector(".notebook-trash-empty");
+    let keys = [];
     async function render(message = "") {
       status.textContent = message;
+      emptyButton.disabled = true;
       try {
-        const keys = await trashStore("readonly", store => store.getAllKeys());
+        keys = await trashStore("readonly", store => store.getAllKeys());
+        emptyButton.disabled = keys.length === 0;
         const rows = keys.reverse().map(key => {
           const [deleted, path] = key;
           const name = path.split("/").pop();
@@ -164,6 +177,22 @@
         status.textContent = "휴지통을 열지 못했습니다.";
       }
     }
+    emptyButton.onclick = async () => {
+      const files = keys;
+      if (!files.length || !window.confirm(
+        "휴지통에 표시된 파일 " + files.length + "개를 영구 삭제할까요?\n삭제하면 복원할 수 없습니다."
+      )) return;
+      emptyButton.disabled = true;
+      try {
+        await changeTrash(() => trashStore("readwrite", store => {
+          for (const key of files) store.delete(key);
+        }));
+        await render("휴지통 파일을 영구 삭제했습니다.");
+      } catch {
+        await render("휴지통을 비우지 못했습니다. 다시 시도해 주세요.");
+      }
+    };
+
     list.replaceChildren();
     dialog.showModal();
     await render();

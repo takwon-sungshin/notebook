@@ -60,6 +60,20 @@
   font: inherit;
 }
 
+.notebook-trash-dialog form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.notebook-trash-dialog .notebook-trash-empty:not(:disabled) {
+  color: #a72a2a;
+}
+
+.notebook-trash-dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .notebook-trash-toolbar {
   margin-inline-start: 0.35rem;
 }
