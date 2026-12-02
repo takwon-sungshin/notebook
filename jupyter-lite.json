@@ -7,6 +7,19 @@
     "workspacesStorageName": "JupyterLite Storage - /sfda-notebook/notebook/",
     "defaultKernelName": "python",
     "settingsOverrides": {
+      "@jupyterlab/mainmenu-extension:plugin": {
+        "menus": [
+          {
+            "id": "jp-mainmenu-file",
+            "items": [
+              {
+                "command": "filebrowser:open-path",
+                "disabled": true
+              }
+            ]
+          }
+        ]
+      },
       "@jupyterlab/docmanager-extension:plugin": {
         "autosaveInterval": 30
       },
