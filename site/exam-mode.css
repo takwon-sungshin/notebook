@@ -33,7 +33,7 @@ html[data-exam-view] body > main {
   justify-content: flex-end;
   padding: 0.4rem clamp(0.75rem, 4vw, 3rem);
   border-bottom: 5px solid #ffad3d;
-  background: #251640;
+  background: #582f82;
   color: #fff5df;
   font-family: system-ui, sans-serif;
 }
