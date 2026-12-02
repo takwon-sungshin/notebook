@@ -135,6 +135,7 @@ html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
 
 @media (max-width: 879px) {
   #notebook-files:not([hidden]) {
+    top: calc(var(--exam-banner-height, 0px) + var(--notebook-topbar-height, 0px));
     box-shadow: 0.4rem 0 1rem rgb(20 36 66 / 14%);
   }
 }

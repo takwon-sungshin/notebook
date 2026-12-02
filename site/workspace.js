@@ -32,6 +32,14 @@
     input.hidden = true;
     title.after(input);
 
+    const toolbar = title.closest("#jp-top-bar");
+    if (toolbar) {
+      new ResizeObserver(() => {
+        const height = Math.ceil(toolbar.getBoundingClientRect().height);
+        document.documentElement.style.setProperty("--notebook-topbar-height", height + "px");
+      }).observe(toolbar);
+    }
+
     let context;
     function stopEditing(restoreFocus) {
       context = undefined;
