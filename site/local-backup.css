@@ -191,3 +191,10 @@ html:has(#notebook-files-rail:not([hidden])) #main.jp-ThemedContainer {
   padding: 0.45rem 0.1rem;
   border-bottom: 1px solid #e5ebf3;
 }
+
+#notebook-files li a {
+  display: block;
+  color: #2b568e;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

@@ -71,6 +71,20 @@
         const item = document.createElement("li");
         item.textContent = file.name + (file.type === "directory" ? "/" : "");
         item.title = item.textContent;
+        if (file.type === "notebook" && file.path !== documentContext.path) {
+          const link = document.createElement("a");
+          const url = new URL(location.href);
+          url.searchParams.set("path", file.path);
+          url.hash = "";
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = file.name;
+          link.addEventListener("click", event => {
+            if (event.detail > 1) event.preventDefault();
+          });
+          item.replaceChildren(link);
+        }
         return item;
       });
       fileList.replaceChildren(...entries);
