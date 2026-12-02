@@ -9,6 +9,161 @@
       },
       "@jupyterlab/notebook-extension:tracker": {
         "autoStartDefaultKernel": true
+      },
+      "@jupyterlab/shortcuts-extension:shortcuts": {
+        "shortcuts": [
+          {
+            "command": "notebook:insert-cell-above",
+            "keys": [
+              "Ctrl M",
+              "A"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:insert-cell-above",
+            "keys": [
+              "Cmd M",
+              "A"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:insert-cell-below",
+            "keys": [
+              "Ctrl M",
+              "B"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:insert-cell-below",
+            "keys": [
+              "Cmd M",
+              "B"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:delete-cell",
+            "keys": [
+              "Ctrl M",
+              "D"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:delete-cell",
+            "keys": [
+              "Cmd M",
+              "D"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:copy-cell",
+            "keys": [
+              "Ctrl M",
+              "C"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:copy-cell",
+            "keys": [
+              "Cmd M",
+              "C"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:cut-cell",
+            "keys": [
+              "Ctrl M",
+              "X"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:cut-cell",
+            "keys": [
+              "Cmd M",
+              "X"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:paste-cell-below",
+            "keys": [
+              "Ctrl M",
+              "V"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:paste-cell-below",
+            "keys": [
+              "Cmd M",
+              "V"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:change-cell-to-markdown",
+            "keys": [
+              "Ctrl M",
+              "M"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:change-cell-to-markdown",
+            "keys": [
+              "Cmd M",
+              "M"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:change-cell-to-code",
+            "keys": [
+              "Ctrl M",
+              "Y"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:change-cell-to-code",
+            "keys": [
+              "Cmd M",
+              "Y"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:undo-cell-action",
+            "keys": [
+              "Ctrl M",
+              "Z"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:undo-cell-action",
+            "keys": [
+              "Cmd M",
+              "Z"
+            ],
+            "selector": ".jp-Notebook"
+          },
+          {
+            "command": "notebook:run-all-cells",
+            "keys": [
+              "Accel F9"
+            ],
+            "selector": ".jp-Notebook"
+          }
+        ]
       }
     },
     "litePluginSettings": {
