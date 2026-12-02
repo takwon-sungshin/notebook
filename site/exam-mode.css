@@ -30,8 +30,7 @@ html[data-exam-view] body > main {
   height: var(--exam-banner-height);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  justify-content: flex-end;
   padding: 0.4rem clamp(0.75rem, 4vw, 3rem);
   border-bottom: 5px solid #ffad3d;
   background: #251640;
@@ -41,10 +40,6 @@ html[data-exam-view] body > main {
 
 #exam-mode-banner[hidden] {
   display: none;
-}
-
-#exam-mode-banner strong {
-  font-size: clamp(1.15rem, 3vw, 1.8rem);
 }
 
 #exam-mode-banner span {

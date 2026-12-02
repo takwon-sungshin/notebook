@@ -4,11 +4,10 @@
   const storageKey = "notebook-exam-mode:" + stateUrl.pathname;
   const banner = document.createElement("header");
   banner.id = "exam-mode-banner";
-  banner.setAttribute("aria-label", "시험 모드 표시");
+  banner.setAttribute("aria-label", "화면 확인 코드");
   banner.hidden = true;
-  const title = document.createElement("strong");
   const code = document.createElement("span");
-  banner.append(title, code);
+  banner.append(code);
   document.body.prepend(banner);
 
   function show(state) {
@@ -17,7 +16,6 @@
       typeof state.code === "string" &&
       /^[A-Z0-9]{4,8}$/.test(state.code);
     if (active) {
-      title.textContent = preview ? "시험 모드 미리보기" : "시험 모드";
       code.textContent = (preview ? "예시 코드 " : "확인 코드 ") + state.code;
     }
     document.documentElement.toggleAttribute("data-exam-view", active);
