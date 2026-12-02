@@ -51,15 +51,22 @@
       input.select();
     }
 
+    async function showHeader() {
+      const header = "application:toggle-top";
+      if (app.commands.hasCommand(header) && !app.commands.isToggled(header)) {
+        await app.commands.execute(header);
+      }
+    }
+
     app.commands.addCommand("notebook-site:edit-title", {
       execute: async () => {
-        const header = "application:toggle-top";
-        if (app.commands.hasCommand(header) && !app.commands.isToggled(header)) {
-          await app.commands.execute(header);
-        }
+        await showHeader();
         startEditing();
       },
     });
+
+    // The saved header preference is applied during startup, before the first paint.
+    window.requestAnimationFrame(() => void showHeader());
 
     title.addEventListener("click", startEditing);
     title.addEventListener("keydown", event => {
