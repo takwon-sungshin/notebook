@@ -51,6 +51,16 @@
       input.select();
     }
 
+    app.commands.addCommand("notebook-site:edit-title", {
+      execute: async () => {
+        const header = "application:toggle-top";
+        if (app.commands.hasCommand(header) && !app.commands.isToggled(header)) {
+          await app.commands.execute(header);
+        }
+        startEditing();
+      },
+    });
+
     title.addEventListener("click", startEditing);
     title.addEventListener("keydown", event => {
       if (event.key !== "Enter" && event.key !== " ") return;

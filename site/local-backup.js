@@ -45,6 +45,7 @@
     <ul aria-label="노트북 폴더 파일 목록"></ul>
     <div id="notebook-file-menu" hidden>
       <button type="button" id="notebook-copy-path">경로 복사</button>
+      <button type="button" id="notebook-rename-file">이름 바꾸기</button>
       <button type="button" id="notebook-delete-file">삭제</button>
     </div>
   `;
@@ -55,6 +56,7 @@
   const fileList = filesPanel.querySelector("ul");
   const fileMenu = filesPanel.querySelector("#notebook-file-menu");
   const copyPath = fileMenu.querySelector("#notebook-copy-path");
+  const renameFile = fileMenu.querySelector("#notebook-rename-file");
   const deleteFile = fileMenu.querySelector("#notebook-delete-file");
   document.body.append(filesRail, filesPanel);
 
@@ -102,13 +104,15 @@
     event.stopPropagation();
     fileTarget = target;
     copyPath.hidden = target.dataset.type !== "file";
+    renameFile.hidden = target.dataset.path !== context?.path
+      || !app.commands.hasCommand("notebook-site:edit-title");
     fileMenu.hidden = false;
     const rect = target.getBoundingClientRect();
     const x = event.type === "contextmenu" ? event.clientX || rect.left : rect.left;
     const y = event.type === "contextmenu" ? event.clientY || rect.bottom : rect.bottom;
     fileMenu.style.left = Math.max(0, Math.min(x, window.innerWidth - fileMenu.offsetWidth - 4)) + "px";
     fileMenu.style.top = Math.max(0, Math.min(y, window.innerHeight - fileMenu.offsetHeight - 4)) + "px";
-    (copyPath.hidden ? deleteFile : copyPath).focus({ preventScroll: true });
+    fileMenu.querySelector("button:not([hidden])").focus({ preventScroll: true });
   }
 
   fileList.addEventListener("contextmenu", openFileMenu);
@@ -128,6 +132,15 @@
       fileMessage("경로를 복사했습니다.");
     } catch {
       fileMessage("이 경로를 직접 복사하세요. " + name);
+    }
+  });
+
+  renameFile.addEventListener("click", async () => {
+    showFilePanel(false);
+    try {
+      await app.commands.execute("notebook-site:edit-title");
+    } catch {
+      fileMessage("이름 입력란을 열지 못했습니다.");
     }
   });
 

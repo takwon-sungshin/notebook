@@ -6,6 +6,9 @@
       "@jupyter-notebook/notebook-extension:trusted"
     ],
     "settingsOverrides": {
+      "@jupyter-notebook/application-extension:top": {
+        "visible": "yes"
+      },
       "@jupyterlab/notebook-extension:panel": {
         "toolbar": [
           {
