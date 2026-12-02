@@ -1,5 +1,6 @@
 (() => {
   const supported = typeof window.showDirectoryPicker === "function";
+  const sourceSupported = typeof window.showOpenFilePicker === "function";
   const bar = document.createElement("div");
   bar.id = "notebook-backup";
   bar.hidden = true;
@@ -39,6 +40,13 @@
         <button type="button" aria-label="파일 패널 닫기">×</button>
       </div>
     </header>
+    <section class="notebook-source" aria-label="PC 원본" hidden>
+      <div>
+        <button type="button" data-source-choose>PC 원본 연결</button>
+        <button type="button" data-source-reload hidden>최신 버전 불러오기</button>
+      </div>
+      <p data-source-name hidden></p>
+    </section>
     <div class="notebook-file-drop">
       <p>파일을 여기로 끌어다 놓으세요.</p>
       <button type="button">내 PC에서 파일 추가</button>
@@ -54,6 +62,11 @@
   `;
   const closeFiles = filesPanel.querySelector('[aria-label="파일 패널 닫기"]');
   const trashButton = filesPanel.querySelector(".notebook-trash-button");
+  const sourcePanel = filesPanel.querySelector(".notebook-source");
+  const chooseSource = sourcePanel.querySelector("[data-source-choose]");
+  const reloadSource = sourcePanel.querySelector("[data-source-reload]");
+  const sourceName = sourcePanel.querySelector("[data-source-name]");
+  sourcePanel.hidden = !sourceSupported;
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
   const fileStatus = filesPanel.querySelector(".notebook-file-status");
@@ -389,7 +402,7 @@
     }
   });
 
-  const database = supported ? new Promise((resolve, reject) => {
+  const database = (supported || sourceSupported) ? new Promise((resolve, reject) => {
     const request = indexedDB.open("Python Notebook Backup", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("locations");
     request.onsuccess = () => resolve(request.result);
@@ -412,6 +425,170 @@
       tx.onabort = () => reject(tx.error);
     });
   }
+
+  let sourceLink;
+  let sourceBusy = false;
+
+  function sourceKey(path) {
+    return "source:" + path;
+  }
+
+  function updateSourceControls() {
+    chooseSource.disabled = sourceBusy || !context?.isReady;
+    reloadSource.disabled = chooseSource.disabled;
+    chooseSource.textContent = sourceLink ? "원본 변경" : "PC 원본 연결";
+    reloadSource.hidden = !sourceLink;
+    sourceName.hidden = !sourceLink;
+    sourceName.textContent = sourceLink?.file.name ?? "";
+  }
+
+  async function restoreSource() {
+    if (!sourceSupported) return;
+    const notebook = context;
+    const path = notebook?.path;
+    sourceLink = undefined;
+    updateSourceControls();
+    if (!notebook) return;
+    try {
+      await notebook.ready;
+      const record = await storage(sourceKey(path));
+      if (context !== notebook || context.path !== path) return;
+      if (record && record.created === notebook.contentsModel?.created) sourceLink = record;
+      updateSourceControls();
+    } catch {
+      updateSourceControls();
+    }
+  }
+
+  function writtenCells(notebook) {
+    const cells = notebook.cells.map(cell => [
+      cell.cell_type,
+      Array.isArray(cell.source) ? cell.source.join("") : cell.source,
+      cell.attachments ?? null,
+    ]);
+    // Running the last cell can append an empty code cell.
+    while (cells.length) {
+      const [type, text, attachments] = cells.at(-1);
+      if (type !== "code" || text?.trim() || attachments) break;
+      cells.pop();
+    }
+    return cells;
+  }
+
+  async function digest(text) {
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function readSource(connect) {
+    const notebook = context;
+    if (sourceBusy || !notebook?.isReady || (!connect && !sourceLink)) return;
+
+    const path = notebook.path;
+    const active = () => context === notebook && !notebook.isDisposed && notebook.path === path;
+    const previousLink = connect ? undefined : sourceLink;
+    sourceBusy = true;
+    updateSourceControls();
+    fileMessage("");
+    try {
+      let handle = previousLink?.file;
+      if (connect) {
+        [handle] = await window.showOpenFilePicker({
+          id: "python-notebook-source",
+          types: [{ description: "Jupyter 노트북", accept: { "application/json": [".ipynb"] } }],
+          excludeAcceptAllOption: true,
+        });
+        const backupRecord = supported && await storage("notebook:" + path);
+        if (backupRecord && await handle.isSameEntry(backupRecord.file)) {
+          fileMessage("이 파일은 웹 자동저장 사본입니다. PC에서 편집하는 원본을 선택하세요.");
+          return;
+        }
+      } else if (await handle.requestPermission({ mode: "read" }) !== "granted") {
+        fileMessage("PC 원본을 읽으려면 브라우저에서 접근을 허용하세요.");
+        return;
+      }
+
+      const text = await (await handle.getFile()).text();
+      let imported;
+      try {
+        imported = JSON.parse(text);
+      } catch {
+        fileMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
+        return;
+      }
+      function validCell(cell) {
+        if (!["code", "markdown", "raw"].includes(cell?.cell_type)) return false;
+        return typeof cell.source === "string" ||
+          (Array.isArray(cell.source) && cell.source.every(line => typeof line === "string"));
+      }
+      if (imported?.nbformat !== 4 || !Array.isArray(imported.cells) || !imported.cells.every(validCell)) {
+        fileMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
+        return;
+      }
+      const incoming = JSON.stringify(writtenCells(imported));
+      const sourceHash = await digest(text);
+      if (!active()) return;
+
+      const current = notebook.model.toJSON();
+      const currentCells = writtenCells(current);
+      const currentCode = JSON.stringify(currentCells);
+      const browserHash = await digest(currentCode);
+      if (!active()) return;
+      if (currentCode !== JSON.stringify(writtenCells(notebook.model.toJSON()))) {
+        fileMessage("웹 노트북에 편집이 진행 중입니다. 작업을 마친 뒤 다시 불러오세요.");
+        return;
+      }
+      if (previousLink?.sourceHash === sourceHash && previousLink.browserHash === browserHash) {
+        fileMessage("이미 최신 버전입니다.");
+        return;
+      }
+
+      const hasEdits = previousLink
+        ? previousLink.browserHash !== browserHash
+        : currentCells.some(([, value, attachments]) => value?.trim() || attachments);
+      if (hasEdits && currentCode !== incoming && !window.confirm(
+        "웹 노트북의 코드 또는 메모를 “" + handle.name + "”의 내용으로 바꿀까요?"
+      )) return;
+
+      const wasDirty = notebook.model.dirty;
+      let loadedCode;
+      try {
+        notebook.model.fromJSON(imported);
+        loadedCode = JSON.stringify(writtenCells(notebook.model.toJSON()));
+        await notebook.save();
+      } catch (error) {
+        if (active()) {
+          notebook.model.fromJSON(current);
+          notebook.model.dirty = wasDirty;
+        }
+        throw error;
+      }
+      const loadedHash = await digest(loadedCode);
+      if (!active()) return;
+      sourceLink = {
+        file: handle,
+        created: notebook.contentsModel?.created,
+        sourceHash,
+        browserHash: loadedHash,
+      };
+      try {
+        await storage(sourceKey(path), sourceLink);
+        fileMessage(connect ? "PC 원본을 연결하고 불러왔습니다." : "PC 원본의 최신 버전을 불러왔습니다.");
+      } catch {
+        fileMessage("불러왔습니다. 이 브라우저에 파일 연결을 기억하지 못했습니다.");
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      if (error.name === "NotFoundError") fileMessage("PC 원본을 찾을 수 없습니다. 원본을 다시 선택하세요.");
+      else fileMessage("PC 원본을 불러오지 못했습니다. 파일을 확인하고 다시 시도하세요.");
+    } finally {
+      sourceBusy = false;
+      updateSourceControls();
+    }
+  }
+
+  chooseSource.addEventListener("click", () => void readSource(true));
+  reloadSource.addEventListener("click", () => void readSource(false));
 
   function show(message) {
     status.textContent = message;
@@ -486,6 +663,23 @@
   }
 
   async function renameNotebook(notebook, name) {
+    const oldPath = notebook.path;
+    const problem = await renameWithBackup(notebook, name);
+    if (!problem && sourceSupported && notebook.path !== oldPath) {
+      try {
+        const record = await storage(sourceKey(oldPath));
+        if (record && record.created === notebook.contentsModel?.created) {
+          await storage(sourceKey(notebook.path), record, sourceKey(oldPath));
+        }
+      } catch {
+        fileMessage("이름을 바꿨습니다. PC 원본을 다시 연결하세요.");
+      }
+      await restoreSource();
+    }
+    return problem;
+  }
+
+  async function renameWithBackup(notebook, name) {
     const dirty = notebook.model.dirty;
     const rename = async () => {
       if (dirty) await notebook.save();
@@ -653,6 +847,7 @@
     trackOpenNotebook();
     void listFiles();
     void restoreStatus();
+    void restoreSource();
   }
 
   action.addEventListener("click", saveToPC);
