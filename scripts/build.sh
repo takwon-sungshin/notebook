@@ -5,8 +5,15 @@ cd "$(dirname "$0")/.."
 build_dir=$(mktemp -d .dist.XXXXXXXX)
 trap 'rm -rf "$build_dir"' EXIT
 
-jupyter lite build --output-dir "$build_dir/notebook"
-jupyter lite check --output-dir "$build_dir/notebook"
+# Keep JupyterLite's task database with this build's temporary files.
+source_dir=$(pwd)
+mkdir "$build_dir/.build"
+(
+    cd "$build_dir/.build"
+    jupyter lite build --lite-dir "$source_dir" --output-dir "$PWD/../notebook"
+    jupyter lite check --lite-dir "$source_dir" --output-dir "$PWD/../notebook"
+)
+rm -rf "$build_dir/.build"
 test -f "$build_dir/notebook/tree/index.html"
 test -f "$build_dir/notebook/files/practice.ipynb"
 test -f "$build_dir/notebook/files/practice.csv"
@@ -30,7 +37,7 @@ for filename, prefix in (
     page = root / filename
     markup = page.read_text()
     assert markup.count("</head>") == 1, filename
-    analytics_path = "/sfda-notebook/" + filename.removesuffix("index.html")
+    analytics_path = "/notebook/" + filename.removesuffix("index.html")
     assets = (
         f'<link rel="stylesheet" href="{prefix}exam-mode.css?v={css_hash}">\n'
         f'<script defer src="{prefix}exam-mode.js?v={js_hash}"></script>\n'
@@ -38,6 +45,12 @@ for filename, prefix in (
     )
     page.write_text(markup.replace("</head>", assets + "</head>"))
 EXAM_ASSETS
+
+if [ "${GITHUB_REPOSITORY:-}" = "takwon-sungshin/sfda-notebook" ]; then
+    for page in index.html 404.html notebook/index.html notebook/tree/index.html notebook/notebooks/index.html; do
+        cp site/moved.html "$build_dir/$page"
+    done
+fi
 
 rm -rf dist
 mv "$build_dir" dist

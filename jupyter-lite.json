@@ -2,6 +2,9 @@
   "jupyter-lite-schema-version": 0,
   "jupyter-config-data": {
     "appName": "파이썬 노트북",
+    "contentsStorageName": "JupyterLite Storage - /sfda-notebook/notebook/",
+    "settingsStorageName": "JupyterLite Storage - /sfda-notebook/notebook/",
+    "workspacesStorageName": "JupyterLite Storage - /sfda-notebook/notebook/",
     "defaultKernelName": "python",
     "settingsOverrides": {
       "@jupyterlab/docmanager-extension:plugin": {

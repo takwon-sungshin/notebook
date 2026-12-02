@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>파이썬 노트북</title>
+  <script>
+    const oldPath = /^\/sfda-notebook(?:\/|$)/;
+    const newUrl = new URL(location.href);
+    if (oldPath.test(newUrl.pathname)) {
+      newUrl.pathname = newUrl.pathname.replace(oldPath, "/notebook/");
+      location.replace(newUrl);
+    }
+  </script>
+</head>
+<body>
+  <p><a href="/notebook/">파이썬 노트북 열기</a></p>
+</body>
+</html>
