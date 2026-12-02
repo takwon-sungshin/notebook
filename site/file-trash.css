@@ -1,0 +1,65 @@
+.notebook-trash-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 75vh;
+  box-sizing: border-box;
+  overflow: auto;
+  border: 1px solid #c7d3e4;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  background: #fff;
+  color: #142442;
+  font: 0.9rem system-ui, sans-serif;
+}
+
+.notebook-trash-dialog::backdrop {
+  background: rgb(20 36 66 / 28%);
+}
+
+.notebook-trash-dialog header,
+.notebook-trash-dialog li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.notebook-trash-dialog h2,
+.notebook-trash-dialog ul {
+  margin: 0;
+}
+
+.notebook-trash-dialog ul {
+  padding: 0;
+  list-style: none;
+}
+
+.notebook-trash-dialog li {
+  padding: 0.65rem 0;
+  border-top: 1px solid #e5ebf3;
+}
+
+.notebook-trash-dialog li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notebook-trash-dialog small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #465a77;
+}
+
+.notebook-trash-dialog button,
+.notebook-trash-toolbar {
+  border: 1px solid #c7d3e4;
+  border-radius: 0.35rem;
+  padding: 0.35rem 0.55rem;
+  background: #fff;
+  color: #142442;
+  cursor: pointer;
+  font: inherit;
+}
+
+.notebook-trash-toolbar {
+  margin-inline-start: 0.35rem;
+}

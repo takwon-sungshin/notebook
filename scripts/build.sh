@@ -19,7 +19,8 @@ test -f "$build_dir/notebook/files/practice.ipynb"
 test -f "$build_dir/notebook/files/practice.csv"
 test -f "$build_dir/notebook/files/check_setup.ipynb"
 cp site/index.html site/exam-mode.json site/exam-mode.css site/exam-mode.js site/analytics.js \
-    site/local-backup.css site/local-backup.js site/pc-file.js site/workspace.js "$build_dir/"
+    site/local-backup.css site/local-backup.js site/pc-file.js site/workspace.js \
+    site/file-trash.css site/file-trash.js "$build_dir/"
 
 python3 - "$build_dir" <<'EXAM_ASSETS'
 from hashlib import sha256
@@ -47,6 +48,10 @@ for filename, prefix in (
     )
     if filename != "index.html":
         assets += f'<script defer src="{prefix}workspace.js?v={workspace_hash}"></script>\n'
+        trash_css = sha256((root / "file-trash.css").read_bytes()).hexdigest()[:12]
+        trash_js = sha256((root / "file-trash.js").read_bytes()).hexdigest()[:12]
+        assets += f'<link rel="stylesheet" href="{prefix}file-trash.css?v={trash_css}">\n'
+        assets += f'<script defer src="{prefix}file-trash.js?v={trash_js}"></script>\n'
     if filename == "notebook/notebooks/index.html":
         for asset, template in (
             ("local-backup.css", '<link rel="stylesheet" href="{url}">'),

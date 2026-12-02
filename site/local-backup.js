@@ -34,7 +34,10 @@
   filesPanel.innerHTML = `
     <header>
       <h2>파일</h2>
-      <button type="button" aria-label="파일 패널 닫기">×</button>
+      <div class="notebook-file-header-actions">
+        <button type="button" class="notebook-trash-button">휴지통</button>
+        <button type="button" aria-label="파일 패널 닫기">×</button>
+      </div>
     </header>
     <div class="notebook-file-drop">
       <p>파일을 여기로 끌어다 놓으세요.</p>
@@ -49,7 +52,8 @@
       <button type="button" id="notebook-delete-file">삭제</button>
     </div>
   `;
-  const closeFiles = filesPanel.querySelector("header button");
+  const closeFiles = filesPanel.querySelector('[aria-label="파일 패널 닫기"]');
+  const trashButton = filesPanel.querySelector(".notebook-trash-button");
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
   const input = filesPanel.querySelector("input");
   const fileStatus = filesPanel.querySelector(".notebook-file-status");
@@ -144,47 +148,38 @@
     }
   });
 
+  trashButton.addEventListener("click", () => void window.notebookTrash.open(app, listFiles));
+
   deleteFile.addEventListener("click", async () => {
     if (!fileTarget) return;
     const { path, name, type } = fileTarget.dataset;
     hideFileMenu(true);
     const activeNotebook = context?.path === path ? app.shell.currentWidget : null;
-    const confirmMessage = "브라우저 작업 폴더에서 “" + name + "” 파일을 삭제할까요?"
+    const confirmMessage = "“" + name + "” 파일을 휴지통으로 옮길까요?"
       + (activeNotebook ? "\n이 탭은 파일 목록으로 돌아갑니다." : "");
     if (!window.confirm(confirmMessage)) return;
 
     const base = new URL(app.serviceManager.serverSettings.baseUrl, location.origin);
     const remove = async () => {
-      if (!path.includes("/")) {
-        const response = await fetch(new URL("api/contents/all.json", base));
-        if (!response.ok) throw new Error("File list unavailable");
-        const index = await response.json();
-        if (index.content.some(file => file.path === path)) {
-          fileMessage("사이트에서 기본으로 제공하는 파일입니다.");
-          return;
+      const draft = activeNotebook?.context.isReady ? activeNotebook.context.model.toJSON() : undefined;
+      await window.notebookTrash.move(app, path, async apiPath => {
+        const deleteDocument = () => app.commands.execute("docmanager:delete-file", { path: apiPath });
+        if (type === "notebook" && supported && navigator.locks) {
+          await navigator.locks.request("notebook-local-backup", async () => {
+            const key = "notebook:" + path;
+            const record = await storage(key).catch(() => undefined);
+            if (record) await storage(key, null);
+            try {
+              await deleteDocument();
+            } catch (error) {
+              if (record) await storage(key, record);
+              throw error;
+            }
+          });
+        } else {
+          await deleteDocument();
         }
-      }
-
-      // JupyterLite decodes paths. Verify the exact target before deleting.
-      const apiPath = path.replaceAll("%", "%25");
-      const model = await app.serviceManager.contents.get(apiPath, { content: false });
-      if (model.path !== path || model.type === "directory") throw new Error("The target changed.");
-      const deleteDocument = () => app.commands.execute("docmanager:delete-file", { path: apiPath });
-      if (model.type === "notebook" && supported && navigator.locks) {
-        await navigator.locks.request("notebook-local-backup", async () => {
-          const key = "notebook:" + path;
-          const record = await storage(key).catch(() => undefined);
-          if (record) await storage(key, null);
-          try {
-            await deleteDocument();
-          } catch (error) {
-            if (record) await storage(key, record);
-            throw error;
-          }
-        });
-      } else {
-        await deleteDocument();
-      }
+      }, draft);
       if (activeNotebook) {
         if (!activeNotebook.isDisposed) activeNotebook.dispose();
         const tree = new URL("tree/", base);
@@ -194,7 +189,7 @@
         location.assign(tree);
       } else {
         await listFiles();
-        fileMessage("파일을 삭제했습니다.");
+        fileMessage("휴지통으로 옮겼습니다.");
       }
     };
 
@@ -215,8 +210,8 @@
       } else {
         await remove();
       }
-    } catch {
-      fileMessage("파일을 삭제하지 못했습니다. 다시 시도해 주세요.");
+    } catch (error) {
+      fileMessage(error.message || "휴지통으로 옮기지 못했습니다.");
     } finally {
       if (activeNotebook && !activeNotebook.isDisposed) trackOpenNotebook();
     }
