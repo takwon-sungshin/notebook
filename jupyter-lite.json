@@ -51,6 +51,10 @@
               {
                 "command": "notebook-site:presentation",
                 "rank": 5
+              },
+              {
+                "command": "notebook-site:presentation-from-beginning",
+                "rank": 5.1
               }
             ]
           }

@@ -286,7 +286,7 @@ html[data-notebook-presentation] #main.jp-ThemedContainer {
 
 html[data-notebook-presentation] :is(
   #notebook-files-rail, #notebook-files, #notebook-backup,
-  .jp-Notebook-cell:not(.jp-CodeCell), .jp-cell-toolbar, .jp-Notebook-footer
+  .jp-Notebook-cell:not(.jp-CodeCell.jp-mod-active), .jp-cell-toolbar, .jp-Notebook-footer
 ) {
   display: none;
 }
@@ -300,16 +300,53 @@ html[data-notebook-presentation] .jp-Notebook :is(.jp-RenderedImage img, .jp-Ren
   zoom: 1.25;
 }
 
-#notebook-presentation-exit:not([hidden]) {
+html[data-notebook-presentation] .jp-Notebook .jp-CodeCell.jp-mod-active,
+html[data-notebook-presentation] .jp-Notebook.jp-mod-commandMode .jp-CodeCell.jp-mod-active:focus-visible {
+  box-sizing: border-box;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+  border: 1px solid var(--jp-border-color2);
+  border-radius: 0.5rem;
+}
+
+/* The regular notebook may offset its viewport to account for earlier cells. */
+html[data-notebook-presentation] .jp-Notebook .jp-WindowedPanel-viewport {
+  transform: none !important;
+}
+
+html[data-notebook-presentation] .jp-Notebook.jp-mod-scrollPastEnd > .jp-WindowedPanel-outer::after {
+  display: none;
+}
+
+#notebook-presentation-controls:not([hidden]) {
   position: fixed;
   z-index: 90;
   top: calc(var(--exam-banner-height, 0px) + 7px);
   right: calc(var(--exam-rail-width, 0px) + 12px);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #142442;
+  font: 0.8rem system-ui, sans-serif;
+}
+
+#notebook-presentation-controls button {
   padding: 0.35rem 0.65rem;
   border: 1px solid #c7d3e4;
   border-radius: 0.35rem;
   background: #fff;
-  color: #142442;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
-  font: 0.8rem system-ui, sans-serif;
+}
+
+#notebook-presentation-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#notebook-presentation-controls span {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
