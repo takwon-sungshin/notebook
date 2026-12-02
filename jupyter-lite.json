@@ -13,6 +13,21 @@
             "id": "jp-mainmenu-file",
             "items": [
               {
+                "type": "submenu",
+                "disabled": true,
+                "submenu": {
+                  "id": "jp-mainmenu-file-new"
+                }
+              },
+              {
+                "command": "notebook:create-new",
+                "args": {
+                  "isPalette": true,
+                  "kernelName": "python"
+                },
+                "rank": 0
+              },
+              {
                 "command": "filebrowser:open-path",
                 "disabled": true
               }

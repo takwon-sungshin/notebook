@@ -1,6 +1,25 @@
 {
   "jupyter-lite-schema-version": 0,
   "jupyter-config-data": {
-    "exposeAppInBrowser": true
+    "exposeAppInBrowser": true,
+    "settingsOverrides": {
+      "@jupyter-notebook/tree-extension:widget": {
+        "toolbar": [
+          {
+            "name": "new-dropdown",
+            "disabled": true
+          },
+          {
+            "name": "new-notebook",
+            "command": "notebook:create-new",
+            "label": "New Notebook",
+            "args": {
+              "kernelName": "python"
+            },
+            "rank": 1000
+          }
+        ]
+      }
+    }
   }
 }
