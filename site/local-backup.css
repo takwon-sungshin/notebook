@@ -1,0 +1,45 @@
+:root {
+  --notebook-backup-height: 44px;
+}
+
+body:has(#notebook-backup:not([hidden])) #main.jp-ThemedContainer {
+  bottom: var(--notebook-backup-height);
+}
+
+#notebook-backup:not([hidden]) {
+  position: fixed;
+  z-index: 90;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: var(--notebook-backup-height);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0 0.75rem;
+  border-top: 1px solid #d5dfec;
+  background: #f5f7fb;
+  color: #142442;
+  font: 0.8rem system-ui, sans-serif;
+}
+
+html[data-exam-view] #notebook-backup:not([hidden]) {
+  inset-inline: var(--exam-rail-width);
+}
+
+#notebook-backup button {
+  flex: none;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #2b568e;
+  border-radius: 0.3rem;
+  background: #fff;
+  color: #142442;
+  cursor: pointer;
+  font: inherit;
+}
+
+#notebook-backup span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,197 @@
+(() => {
+  const supported = typeof window.showDirectoryPicker === "function";
+  const bar = document.createElement("div");
+  bar.id = "notebook-backup";
+  bar.hidden = true;
+
+  const choose = document.createElement("button");
+  choose.type = "button";
+  choose.textContent = "저장 폴더 선택";
+  choose.hidden = !supported;
+
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  bar.append(choose, status);
+  document.body.append(bar);
+
+  let app;
+  let context;
+  let folder;
+  let choosing = false;
+
+  const database = supported ? new Promise((resolve, reject) => {
+    const request = indexedDB.open("Python Notebook Backup", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("locations");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  }) : null;
+  database?.catch(() => {});
+
+  async function storage(key, value) {
+    const db = await database;
+    return new Promise((resolve, reject) => {
+      const writing = value !== undefined;
+      const tx = db.transaction("locations", writing ? "readwrite" : "readonly");
+      const store = tx.objectStore("locations");
+      const request = writing ? store.put(value, key) : store.get(key);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+
+  function show(message) {
+    status.textContent = message;
+  }
+
+  function saved(directory, file, time) {
+    const clock = new Date(time).toLocaleTimeString("ko-KR", {
+      hour: "2-digit", minute: "2-digit", hour12: false,
+    });
+    show(directory.name + " 폴더 · " + file.name + " · " + clock + " 저장");
+  }
+
+  // Record the handle we create, so pre-existing files in the chosen folder are untouched.
+  async function newBackup(directory, filename) {
+    const stem = filename.slice(0, -6);
+    for (let i = 1; ; i += 1) {
+      const name = i === 1 ? filename : stem + " (" + i + ").ipynb";
+      try {
+        await directory.getFileHandle(name);
+      } catch (error) {
+        if (error.name === "NotFoundError") return directory.getFileHandle(name, { create: true });
+        if (error.name !== "TypeMismatchError") throw error;
+      }
+    }
+  }
+
+  async function backup(documentContext) {
+    if (!supported || documentContext !== context || !documentContext.path.endsWith(".ipynb")) return;
+    const path = documentContext.path;
+    const key = "notebook:" + path;
+    const current = () => context === documentContext && context.path === path;
+    try {
+      // Serialize file allocation and writes across tabs on this site.
+      await navigator.locks.request("notebook-local-backup", async () => {
+        const directory = await storage("folder");
+        if (!directory || !current()) return;
+        folder = directory;
+        if (await directory.queryPermission({ mode: "readwrite" }) !== "granted") {
+          if (current()) show(directory.name + " 폴더의 쓰기 권한이 필요합니다.");
+          return;
+        }
+        const model = await app.serviceManager.contents.get(path, { content: true });
+        if (model.type !== "notebook" || !model.content || !current()) return;
+        let record = await storage(key);
+        if (!record || !(await directory.isSameEntry(record.directory))) {
+          const file = await newBackup(directory, path.split("/").at(-1));
+          record = { directory, file };
+          await storage(key, record);
+        }
+        try {
+          await record.file.getFile();
+        } catch (error) {
+          if (error.name !== "NotFoundError") throw error;
+          record.file = await newBackup(directory, path.split("/").at(-1));
+          await storage(key, record);
+        }
+        const stream = await record.file.createWritable();
+        try {
+          await stream.write(JSON.stringify(model.content, null, 1) + "\n");
+          await stream.close();
+        } catch (error) {
+          await stream.abort().catch(() => {});
+          throw error;
+        }
+        record.time = Date.now();
+        await storage(key, record);
+        if (current()) saved(directory, record.file, record.time);
+      });
+    } catch {
+      if (current()) show("PC 사본 저장에 실패했습니다. 브라우저에 저장된 파일은 File → Download로 받을 수 있습니다.");
+    }
+  }
+
+  function onSave(sender, state) {
+    if (state === "completed") void backup(sender);
+  }
+
+  async function restoreStatus() {
+    const documentContext = context;
+    const path = documentContext?.path;
+    const directory = folder;
+    if (!documentContext) return;
+    if (!supported) {
+      show("브라우저에 자동 저장 · PC 사본은 File → Download");
+      return;
+    }
+    if (!directory) {
+      show("브라우저에 자동 저장");
+      return;
+    }
+    const current = () => context === documentContext && context.path === path && folder === directory;
+    try {
+      const permission = await directory.queryPermission({ mode: "readwrite" });
+      const record = await storage("notebook:" + path);
+      const sameFolder = record && await directory.isSameEntry(record.directory);
+      if (!current()) return;
+      if (permission !== "granted") {
+        show(directory.name + " 폴더의 쓰기 권한이 필요합니다.");
+        return;
+      }
+      if (sameFolder && record.time) {
+        try {
+          await record.file.getFile();
+          if (current()) saved(directory, record.file, record.time);
+          return;
+        } catch (error) {
+          if (error.name !== "NotFoundError") throw error;
+        }
+      }
+      if (current()) show(directory.name + " 폴더 · 다음 저장부터 PC에 사본 저장");
+    } catch {
+      if (current()) show("저장 폴더를 다시 선택하세요.");
+    }
+  }
+
+  async function chooseFolder() {
+    if (!context || choosing) return;
+    choosing = true;
+    choose.disabled = true;
+    try {
+      const selected = await window.showDirectoryPicker({ id: "python-notebook-backup", mode: "readwrite" });
+      await navigator.locks.request("notebook-local-backup", () => storage("folder", selected));
+      folder = selected;
+      await context.save();
+    } catch (error) {
+      if (error.name !== "AbortError") show("PC 사본을 저장할 폴더를 선택할 수 없습니다.");
+    } finally {
+      choosing = false;
+      choose.disabled = false;
+    }
+  }
+
+  function bindNotebook() {
+    const next = app.shell.currentWidget?.context;
+    if (context === next) return;
+    context?.saveState.disconnect(onSave);
+    context?.pathChanged.disconnect(restoreStatus);
+    context = next?.path.endsWith(".ipynb") ? next : undefined;
+    bar.hidden = !context;
+    context?.saveState.connect(onSave);
+    context?.pathChanged.connect(restoreStatus);
+    void restoreStatus();
+  }
+
+  choose.addEventListener("click", chooseFolder);
+
+  const deadline = Date.now() + 30000;
+  const timer = window.setInterval(async () => {
+    app = window.jupyterapp;
+    if (app || Date.now() > deadline) window.clearInterval(timer);
+    if (!app) return;
+    await app.restored;
+    if (supported) folder = await storage("folder").catch(() => undefined);
+    app.shell.currentChanged.connect(bindNotebook);
+    bindNotebook();
+  }, 100);
+})();
