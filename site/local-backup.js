@@ -41,10 +41,7 @@
       </div>
     </header>
     <section class="notebook-source" aria-label="PC 원본" hidden>
-      <div>
-        <button type="button" data-source-choose>PC 원본 연결</button>
-        <button type="button" data-source-reload hidden>최신 버전 불러오기</button>
-      </div>
+      <button type="button" data-source-choose>PC 원본 연결</button>
       <p data-source-name hidden></p>
     </section>
     <div class="notebook-file-drop">
@@ -64,7 +61,6 @@
   const trashButton = filesPanel.querySelector(".notebook-trash-button");
   const sourcePanel = filesPanel.querySelector(".notebook-source");
   const chooseSource = sourcePanel.querySelector("[data-source-choose]");
-  const reloadSource = sourcePanel.querySelector("[data-source-reload]");
   const sourceName = sourcePanel.querySelector("[data-source-name]");
   sourcePanel.hidden = !sourceSupported;
   const addFiles = filesPanel.querySelector(".notebook-file-drop button");
@@ -426,6 +422,7 @@
     });
   }
 
+  const reloadSourceCommand = "notebook-site:reload-pc-source";
   let sourceLink;
   let sourceBusy = false;
 
@@ -435,11 +432,10 @@
 
   function updateSourceControls() {
     chooseSource.disabled = sourceBusy || !context?.isReady;
-    reloadSource.disabled = chooseSource.disabled;
     chooseSource.textContent = sourceLink ? "원본 변경" : "PC 원본 연결";
-    reloadSource.hidden = !sourceLink;
     sourceName.hidden = !sourceLink;
     sourceName.textContent = sourceLink?.file.name ?? "";
+    app.commands.notifyCommandChanged(reloadSourceCommand);
   }
 
   async function restoreSource() {
@@ -480,6 +476,11 @@
     return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
+  function sourceMessage(message) {
+    fileMessage(message);
+    if (filesPanel.hidden && message) show(message);
+  }
+
   async function readSource(connect) {
     const notebook = context;
     if (sourceBusy || !notebook?.isReady || (!connect && !sourceLink)) return;
@@ -489,7 +490,7 @@
     const previousLink = connect ? undefined : sourceLink;
     sourceBusy = true;
     updateSourceControls();
-    fileMessage("");
+    sourceMessage("");
     try {
       let handle = previousLink?.file;
       if (connect) {
@@ -500,11 +501,11 @@
         });
         const backupRecord = supported && await storage("notebook:" + path);
         if (backupRecord && await handle.isSameEntry(backupRecord.file)) {
-          fileMessage("이 파일은 웹 자동저장 사본입니다. PC에서 편집하는 원본을 선택하세요.");
+          sourceMessage("이 파일은 웹 자동저장 사본입니다. PC에서 편집하는 원본을 선택하세요.");
           return;
         }
       } else if (await handle.requestPermission({ mode: "read" }) !== "granted") {
-        fileMessage("PC 원본을 읽으려면 브라우저에서 접근을 허용하세요.");
+        sourceMessage("PC 원본을 읽으려면 브라우저에서 접근을 허용하세요.");
         return;
       }
 
@@ -513,7 +514,7 @@
       try {
         imported = JSON.parse(text);
       } catch {
-        fileMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
+        sourceMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
         return;
       }
       function validCell(cell) {
@@ -522,7 +523,7 @@
           (Array.isArray(cell.source) && cell.source.every(line => typeof line === "string"));
       }
       if (imported?.nbformat !== 4 || !Array.isArray(imported.cells) || !imported.cells.every(validCell)) {
-        fileMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
+        sourceMessage("올바른 .ipynb 파일을 읽지 못했습니다.");
         return;
       }
       const incoming = JSON.stringify(writtenCells(imported));
@@ -535,11 +536,11 @@
       const browserHash = await digest(currentCode);
       if (!active()) return;
       if (currentCode !== JSON.stringify(writtenCells(notebook.model.toJSON()))) {
-        fileMessage("웹 노트북에 편집이 진행 중입니다. 작업을 마친 뒤 다시 불러오세요.");
+        sourceMessage("웹 노트북에 편집이 진행 중입니다. 작업을 마친 뒤 다시 불러오세요.");
         return;
       }
       if (previousLink?.sourceHash === sourceHash && previousLink.browserHash === browserHash) {
-        fileMessage("이미 최신 버전입니다.");
+        sourceMessage("이미 최신 버전입니다.");
         return;
       }
 
@@ -573,14 +574,14 @@
       };
       try {
         await storage(sourceKey(path), sourceLink);
-        fileMessage(connect ? "PC 원본을 연결하고 불러왔습니다." : "PC 원본의 최신 버전을 불러왔습니다.");
+        sourceMessage(connect ? "PC 원본을 연결하고 불러왔습니다." : "PC 원본의 최신 버전을 불러왔습니다.");
       } catch {
-        fileMessage("불러왔습니다. 이 브라우저에 파일 연결을 기억하지 못했습니다.");
+        sourceMessage("불러왔습니다. 이 브라우저에 파일 연결을 기억하지 못했습니다.");
       }
     } catch (error) {
       if (error.name === "AbortError") return;
-      if (error.name === "NotFoundError") fileMessage("PC 원본을 찾을 수 없습니다. 원본을 다시 선택하세요.");
-      else fileMessage("PC 원본을 불러오지 못했습니다. 파일을 확인하고 다시 시도하세요.");
+      if (error.name === "NotFoundError") sourceMessage("PC 원본을 찾을 수 없습니다. 원본을 다시 선택하세요.");
+      else sourceMessage("PC 원본을 불러오지 못했습니다. 파일을 확인하고 다시 시도하세요.");
     } finally {
       sourceBusy = false;
       updateSourceControls();
@@ -588,7 +589,6 @@
   }
 
   chooseSource.addEventListener("click", () => void readSource(true));
-  reloadSource.addEventListener("click", () => void readSource(false));
 
   function show(message) {
     status.textContent = message;
@@ -857,6 +857,12 @@
     app = window.jupyterapp;
     if (app || Date.now() > deadline) window.clearInterval(timer);
     if (!app) return;
+    app.commands.addCommand(reloadSourceCommand, {
+      label: "최신 버전 불러오기",
+      isVisible: () => Boolean(sourceLink),
+      isEnabled: () => Boolean(sourceLink && context?.isReady && !sourceBusy),
+      execute: () => readSource(false),
+    });
     app.commands.addCommand("notebook-site:rename-with-pc-backup", {
       execute: ({ path, name }) => {
         const notebook = app.shell.currentWidget?.context;

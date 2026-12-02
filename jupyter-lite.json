@@ -26,6 +26,10 @@
               {
                 "command": "filebrowser:open-path",
                 "disabled": true
+              },
+              {
+                "command": "notebook-site:reload-pc-source",
+                "rank": 5.1
               }
             ]
           }
